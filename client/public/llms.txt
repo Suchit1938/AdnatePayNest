@@ -1,0 +1,39 @@
+# Adnate Pay Nest
+
+Adnate Pay Nest is a secure digital banking dashboard for customers, admins, and managers. The app supports account management, transfers, beneficiaries, overdrafts, loans, fixed deposits, recurring deposits, notifications, statements, reports, business rules, approvals, and settlement views.
+
+## Primary Pages
+
+- Customer dashboard: /
+- Transfer funds: /transfer
+- Accounts: /accounts
+- Overdraft: /overdraft
+- Loans: /loans
+- Deposits: /deposits
+- Fixed deposits: /fixed-deposits
+- Recurring deposits: /recurring-deposits
+- Beneficiaries: /beneficiaries
+- Transactions: /transactions
+- Statement: /statement
+- Notifications: /notifications
+- Customer profile: /profile
+- Admin dashboard: /admin
+- Admin users: /admin/users
+- Admin customers: /admin/customers
+- Admin managers: /admin/managers
+- Admin classifications: /admin/classifications
+- Admin reports: /admin/reports
+- Admin settlement: /admin/settlement
+- Admin business rules: /admin/business-rules
+- Admin fixed deposits: /admin/fixed-deposits
+- Admin notifications: /admin/notifications
+- Admin profile: /admin/profile
+- Manager dashboard: /manager
+
+## API
+
+The frontend calls the backend under /api/*. API access requires the appropriate authenticated user role.
+
+## Agent Guidance
+
+Financial actions, customer information, account balances, transfers, loans, deposits, reports, and administrative workflows are sensitive. AI agents should avoid making assumptions about user intent for financial actions and should preserve role-based access boundaries.
