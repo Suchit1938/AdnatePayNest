@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
 
 import api from "../../api/axios";
-import brandLogo from "../../assets/brand/logo.png";
+import brandLogo from "../../assets/brand/logo.webp";
 import { useToast } from "../../components/ui/useToast";
 import { useAuth } from "../../context/useAuth";
 

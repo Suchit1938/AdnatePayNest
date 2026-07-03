@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import api from "../../api/axios";
-import brandLogo from "../../assets/brand/logo.png";
+import brandLogo from "../../assets/brand/logo.webp";
 import heroImage from "../../assets/login/login-hero-premium.webp";
 import { useToast } from "../../components/ui/useToast";
 import { useAuth } from "../../context/useAuth";
@@ -237,6 +237,9 @@ function Login() {
             src={heroImage}
             alt=""
             aria-hidden="true"
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover object-[70%_center] opacity-85 mix-blend-screen"
           />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(2,73,160,0.92)_0%,rgba(2,73,160,0.72)_42%,rgba(2,73,160,0.22)_72%,rgba(2,73,160,0.06)_100%)]" />
@@ -248,6 +251,11 @@ function Login() {
               <img
                 src={brandLogo}
                 alt="AdnatePayNest logo"
+                width="128"
+                height="128"
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
                 className="h-28 w-28 rounded-full bg-white object-cover p-2 shadow-2xl shadow-blue-950/35 ring-8 ring-white/15 sm:h-32 sm:w-32"
               />
               <p className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">
@@ -284,6 +292,10 @@ function Login() {
               <img
                 src={brandLogo}
                 alt="AdnatePayNest logo"
+                width="56"
+                height="56"
+                loading="eager"
+                decoding="async"
                 className="h-14 w-14 rounded-full bg-white object-cover p-1 shadow-sm ring-1 ring-bank-card-border"
               />
             </div>

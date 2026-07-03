@@ -22,7 +22,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
-import brandLogo from "../../assets/brand/logo.png";
+import brandLogo from "../../assets/brand/logo.webp";
 import { useAuth } from "../../context/useAuth";
 
 const navItemsByRole = {

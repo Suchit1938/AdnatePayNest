@@ -5,7 +5,7 @@ import {
   Mail,
 } from "lucide-react";
 import api from "../../api/axios";
-import brandLogo from "../../assets/brand/logo.png";
+import brandLogo from "../../assets/brand/logo.webp";
 import EmptyState from "../../components/ui/EmptyState";
 import PageContent from "../../components/ui/PageContent";
 import PageHeader from "../../components/ui/PageHeader";
