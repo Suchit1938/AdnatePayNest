@@ -15,7 +15,7 @@ import {
 
 import api from "../../api/axios";
 import brandLogo from "../../assets/brand/logo.png";
-import heroImage from "../../assets/login/login-hero-premium.png";
+import heroImage from "../../assets/login/login-hero-premium.webp";
 import { useToast } from "../../components/ui/useToast";
 import { useAuth } from "../../context/useAuth";
 import { isValidEmail } from "../../utils/emailValidation";
