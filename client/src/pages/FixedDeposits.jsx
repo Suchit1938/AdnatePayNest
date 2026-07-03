@@ -246,6 +246,9 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
     next90Days.setDate(today.getDate() + 90);
     return maturityDate >= today && maturityDate <= next90Days;
   }).length;
+  const pendingCreateRequest = approvalRequests.find(
+    (request) => request.status === "pending" && request.actionType === "create"
+  );
 
   const filteredFixedDeposits = useMemo(() => {
     const searchText = query.trim().toLowerCase();
@@ -302,6 +305,11 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
       return;
     }
 
+    if (pendingCreateRequest) {
+      toast.warning("An FD creation request is already pending manager approval.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const fixedDepositPayload = { ...formWithRate };
@@ -310,7 +318,7 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
       fixedDepositPayload.linkedAccountNumber = selectedLinkedAccountNumber;
 
       await api.post("/fixed-deposits", fixedDepositPayload);
-      toast.success("FD request submitted for manager approval.");
+      toast.success("FD request submitted for manager approval. Amount will be debited only after approval.");
       setForm({
         ...initialForm,
         interestRate: "",
@@ -596,11 +604,12 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !calculatedPreview}
+                  disabled={isSubmitting || !calculatedPreview || Boolean(pendingCreateRequest)}
                   className="btn-primary justify-center"
+                  title={pendingCreateRequest ? "An FD creation request is already pending manager approval." : "Create FD"}
                 >
                   <CheckCircle2 size={18} />
-                  {isSubmitting ? "Creating..." : "Create FD"}
+                  {pendingCreateRequest ? "Pending Approval" : isSubmitting ? "Creating..." : "Create FD"}
                 </button>
               </div>
             </form>

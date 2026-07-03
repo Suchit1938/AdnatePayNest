@@ -14,6 +14,7 @@ const StatsCard = ({
   badge,
   footer,
   onClick,
+  className = "",
 }) => {
   const isRich = Icon || badge || footer;
 
@@ -21,7 +22,7 @@ const StatsCard = ({
     return (
       <div
         onClick={onClick}
-        className={`group relative overflow-hidden rounded-xl border border-bank-card-border bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-6 ${
+        className={`group relative overflow-hidden rounded-xl border border-bank-card-border bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-6 ${className} ${
           onClick ? "cursor-pointer hover:border-bank-accent/40 hover:shadow-lg hover:shadow-slate-100 active:scale-[0.98]" : ""
         }`}
       >
@@ -41,7 +42,7 @@ const StatsCard = ({
   return (
     <div
       onClick={onClick}
-      className={`group relative overflow-hidden rounded-xl border border-bank-card-border bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-6 ${
+      className={`group relative overflow-hidden rounded-xl border border-bank-card-border bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-6 ${className} ${
         onClick ? "cursor-pointer hover:border-bank-accent/40 hover:shadow-lg hover:shadow-slate-100 active:scale-[0.98]" : ""
       }`}
     >

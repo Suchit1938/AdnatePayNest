@@ -6,6 +6,7 @@ const DepositApprovalRequest = require('../models/DepositApprovalRequest');
 const Transaction = require('../models/Transaction');
 const User = require('../models/User');
 const { ensureBankAccountsForUser, syncCustomerAccounts, toWholeRupees } = require('../utils/customerAccounts');
+const { calculateDepositEligibility } = require('../utils/depositEligibility');
 const {
   sendDepositRequestEmail,
   writeDepositRequestNotifications,
@@ -348,6 +349,12 @@ const createFixedDeposit = async (req, res) => {
         throw new Error('An FD creation request is already pending manager approval');
       }
 
+      const eligibility = calculateDepositEligibility({
+        customer,
+        paymentAccount,
+        requestedAmount: roundedDepositAmount,
+      });
+
       const [approvalRequest] = await DepositApprovalRequest.create(
         [
           {
@@ -371,6 +378,9 @@ const createFixedDeposit = async (req, res) => {
               linkedAccountNumber: paymentAccount.accountNumber,
             },
             calculation,
+            eligibilityScore: eligibility.score,
+            eligibilityRecommendation: eligibility.recommendation,
+            eligibilityDetails: eligibility.details,
           },
         ],
         { session }
@@ -398,6 +408,10 @@ const createFixedDeposit = async (req, res) => {
 
     res.status(202).json({ ...responsePayload, email });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'An FD creation request is already pending manager approval' });
+    }
+
     res.status(400).json({ message: error.message || 'Unable to create FD' });
   } finally {
     session.endSession();

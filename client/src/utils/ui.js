@@ -35,6 +35,43 @@ export const transactionStatusLabels = {
 export const getTransactionStatusLabel = (status) =>
   transactionStatusLabels[String(status || "").toLowerCase()] || status || "Unknown";
 
+const formatTransactionTypeFallback = (value) =>
+  String(value || "Transaction")
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+
+export const transactionTypeLabels = {
+  "bank-transfer": "Bank Transfer",
+  "own-account": "Own Account Transfer",
+  "overdraft-payoff": "Overdraft Payoff",
+  "loan-disbursement": "Loan Disbursement",
+  "loan-emi-payment": "Loan EMI Payment",
+  "loan-part-payment": "Loan Part Payment",
+  "loan-foreclosure": "Loan Foreclosure",
+};
+
+export const transactionTypeCategories = {
+  "bank-transfer": "Transfer",
+  "own-account": "Transfer",
+  "overdraft-payoff": "Overdraft",
+  "loan-disbursement": "Loan",
+  "loan-emi-payment": "Loan",
+  "loan-part-payment": "Loan",
+  "loan-foreclosure": "Loan",
+};
+
+export const getTransactionTypeLabel = (type) => {
+  const key = String(type || "bank-transfer").toLowerCase();
+  return transactionTypeLabels[key] || formatTransactionTypeFallback(key);
+};
+
+export const getTransactionTypeCategory = (type) => {
+  const key = String(type || "bank-transfer").toLowerCase();
+  return transactionTypeCategories[key] || "Transaction";
+};
+
 export const loanTransactionTypes = new Set([
   "loan-emi-payment",
   "loan-part-payment",

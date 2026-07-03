@@ -217,6 +217,9 @@ const RecurringDeposits = ({ embedded = false }) => {
     (sum, rd) => sum + Number(rd.missedInstallments || 0),
     0
   );
+  const pendingCreateRequest = approvalRequests.find(
+    (request) => request.status === "pending" && request.actionType === "create"
+  );
 
   const filteredRecurringDeposits = useMemo(() => {
     const searchText = query.trim().toLowerCase();
@@ -267,13 +270,18 @@ const RecurringDeposits = ({ embedded = false }) => {
       return;
     }
 
+    if (pendingCreateRequest) {
+      toast.warning("An RD creation request is already pending manager approval.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await api.post("/recurring-deposits", {
         ...form,
         linkedAccountNumber: selectedLinkedAccountNumber,
       });
-      toast.success("RD request submitted for manager approval.");
+      toast.success("RD request submitted for manager approval. First installment will be debited only after approval.");
       setForm((current) => ({
         ...initialForm,
         linkedAccountNumber: hasMultipleCustomerAccounts ? "" : current.linkedAccountNumber || defaultAccountNumber,
@@ -533,11 +541,12 @@ const RecurringDeposits = ({ embedded = false }) => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !calculatedPreview}
+                  disabled={isSubmitting || !calculatedPreview || Boolean(pendingCreateRequest)}
                   className="btn-primary justify-center"
+                  title={pendingCreateRequest ? "An RD creation request is already pending manager approval." : "Create RD"}
                 >
                   <CheckCircle2 size={18} />
-                  {isSubmitting ? "Creating..." : "Create RD"}
+                  {pendingCreateRequest ? "Pending Approval" : isSubmitting ? "Creating..." : "Create RD"}
                 </button>
               </div>
             </form>

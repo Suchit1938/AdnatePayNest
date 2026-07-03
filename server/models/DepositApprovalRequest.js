@@ -66,6 +66,21 @@ const depositApprovalRequestSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    eligibilityScore: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+    eligibilityRecommendation: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    eligibilityDetails: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
     status: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],
@@ -95,5 +110,21 @@ depositApprovalRequestSchema.index({
   actionType: 1,
   status: 1,
 });
+
+depositApprovalRequestSchema.index(
+  {
+    customer: 1,
+    productType: 1,
+    actionType: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: 'pending',
+      actionType: 'create',
+    },
+    name: 'unique_pending_deposit_create_request',
+  }
+);
 
 module.exports = mongoose.model('DepositApprovalRequest', depositApprovalRequestSchema);

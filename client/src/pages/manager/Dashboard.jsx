@@ -21,6 +21,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  PiggyBank,
   ReceiptText,
   Search,
   ShieldAlert,
@@ -50,7 +51,12 @@ import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
 import { formatCurrency, maskAccountNumber } from "../../utils/format";
-import { getTierTone, getTransactionStatusLabel } from "../../utils/ui";
+import {
+  getTierTone,
+  getTransactionStatusLabel,
+  getTransactionTypeCategory,
+  getTransactionTypeLabel,
+} from "../../utils/ui";
 
 const statusStyles = {
   pending: "bg-amber-50 text-amber-700",
@@ -251,12 +257,6 @@ const transactionStatusStyles = {
   failed: "bg-red-50 text-red-700 ring-1 ring-red-100",
 };
 
-const transactionTypeLabels = {
-  "bank-transfer": "Bank Transfer",
-  "own-account": "Own Account",
-  "overdraft-payoff": "OD Payoff",
-};
-
 const clampPercent = (value) => Math.max(0, Math.min(100, Number(value || 0)));
 const delinquentEmiStatuses = new Set(["missed", "overdue"]);
 const openEmiStatuses = new Set(["pending", "missed", "overdue", "part_paid"]);
@@ -333,6 +333,7 @@ function ManagerDashboard() {
   const [approvals, setApprovals] = useState([]);
   const [depositApprovals, setDepositApprovals] = useState([]);
   const [expandedDepositApprovalId, setExpandedDepositApprovalId] = useState("");
+  const [reviewedDepositApprovalIds, setReviewedDepositApprovalIds] = useState([]);
   const [loans, setLoans] = useState([]);
   const [approvalMessage, setApprovalMessage] = useState("");
   const [approvalError, setApprovalError] = useState("");
@@ -1047,6 +1048,20 @@ function ManagerDashboard() {
     notifications: "Notifications",
     profile: "Manager Profile",
   }[activeSection] ?? "Manager Dashboard";
+  const pageSubtitle = {
+    dashboard: "Track liquidity, approval pressure, overdraft risk, and priority work from one control panel.",
+    approvals: "Review pending transfer decisions with amount, sender, recipient, and risk context.",
+    "deposit-approvals": "Approve or reject fixed and recurring deposit requests waiting for manager action.",
+    loans: "Review customer loan applications and keep pending decisions moving.",
+    "loan-portfolio": "Monitor approved loans, disbursement status, repayment schedules, and portfolio exposure.",
+    "approval-history": "Audit recent manager decisions across transfers and deposit requests.",
+    overdraft: "Watch overdraft usage, blocked accounts, due balances, and repayment activity.",
+    policies: "Review customer tier rules, limits, and banking policy thresholds.",
+    escalations: "Handle manager-level service issues and customer-risk escalations.",
+    transactions: "Scan customer transaction activity for monitoring and follow-up.",
+    notifications: "Review manager alerts, operational messages, and action items.",
+    profile: "Manage your manager account details and session controls.",
+  }[activeSection] ?? "Monitor approvals, overdraft activity, customer activity, and alerts.";
 
   const updateApproval = async (id, status, rejectionReason = "") => {
     setApprovalMessage("");
@@ -1169,6 +1184,13 @@ function ManagerDashboard() {
       setApprovalError(message);
       toast.error(message);
     }
+  };
+
+  const toggleDepositApprovalDetails = (requestId) => {
+    setExpandedDepositApprovalId((current) => (current === requestId ? "" : requestId));
+    setReviewedDepositApprovalIds((current) =>
+      current.includes(requestId) ? current : [...current, requestId]
+    );
   };
 
   const openLoanNote = (loan, action) => {
@@ -1424,7 +1446,7 @@ function ManagerDashboard() {
                   <td className="px-6 py-4">
                     <p className="break-words font-bold text-slate-950">{approval.id}</p>
                     <p className="mt-1 text-xs font-semibold uppercase text-slate-400">
-                      {transactionTypeLabels[approval.type] || approval.type || "Transfer"}
+                      {getTransactionTypeLabel(approval.type)}
                     </p>
                     <p className="mt-2 break-words text-xs font-semibold leading-5 text-slate-500">
                       Requested {formatDateTime(approval.requestedOn)}
@@ -1586,6 +1608,10 @@ function ManagerDashboard() {
                 ? `${productLabel} opening needs manager approval before debiting the customer account.`
                 : `${productLabel} premature withdrawal needs manager approval before closing the deposit and crediting payout.`;
               const isExpanded = expandedDepositApprovalId === request.id;
+              const hasReviewed = reviewedDepositApprovalIds.includes(request.id);
+              const scoreDetails = request.eligibilityDetails || {};
+              const componentScores = scoreDetails.componentScores || {};
+              const scoreWeights = scoreDetails.scoreWeights || {};
 
               return (
                 <Fragment key={request.id}>
@@ -1641,32 +1667,40 @@ function ManagerDashboard() {
                       <div className="grid gap-2">
                         <button
                           type="button"
-                          onClick={() => setExpandedDepositApprovalId(isExpanded ? "" : request.id)}
+                          onClick={() => toggleDepositApprovalDetails(request.id)}
                           className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-100"
                           aria-expanded={isExpanded}
                           aria-label={`${isExpanded ? "Hide" : "Show"} details for ${request.id}`}
                         >
                           <FileText size={16} />
-                          {isExpanded ? "Hide Details" : "Show Details"}
+                          {hasReviewed ? (isExpanded ? "Hide Review" : "Review Again") : "Review Details"}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => updateDepositApproval(request, "approved")}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-100"
-                          aria-label={`Approve ${request.id}`}
-                        >
-                          <Check size={16} />
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateDepositApproval(request, "rejected")}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-100"
-                          aria-label={`Reject ${request.id}`}
-                        >
-                          <X size={16} />
-                          Reject
-                        </button>
+                        {hasReviewed ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => updateDepositApproval(request, "approved")}
+                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-100"
+                              aria-label={`Approve ${request.id}`}
+                            >
+                              <Check size={16} />
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateDepositApproval(request, "rejected")}
+                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-100"
+                              aria-label={`Reject ${request.id}`}
+                            >
+                              <X size={16} />
+                              Reject
+                            </button>
+                          </>
+                        ) : (
+                          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold leading-5 text-slate-500">
+                            Review details to unlock approval actions.
+                          </p>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1685,6 +1719,45 @@ function ManagerDashboard() {
                               Pending manager decision
                             </span>
                           </div>
+                          {request.eligibilityScore > 0 && (
+                            <div className="mb-4 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3">
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                  <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                                    Deposit Readiness
+                                  </p>
+                                  <p className="mt-1 text-sm font-extrabold text-slate-950">
+                                    {request.eligibilityRecommendation || "Review recommended"}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <div className="h-2 w-36 overflow-hidden rounded-full bg-white">
+                                    <div
+                                      className="h-full rounded-full bg-blue-600"
+                                      style={{ width: `${Math.max(0, Math.min(100, Number(request.eligibilityScore || 0)))}%` }}
+                                    />
+                                  </div>
+                                  <span className="text-lg font-black text-blue-800">
+                                    {request.eligibilityScore}/100
+                                  </span>
+                                </div>
+                              </div>
+                              {Object.keys(componentScores).length > 0 && (
+                                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                                  {Object.entries(componentScores).map(([key, value]) => (
+                                    <div key={key} className="rounded-lg bg-white px-3 py-2">
+                                      <p className="text-[10px] font-bold uppercase text-slate-500">
+                                        {formatDetailLabel(key)}
+                                      </p>
+                                      <p className="mt-1 text-sm font-extrabold text-slate-900">
+                                        {value}/{scoreWeights[key] || "-"}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <DepositDetail
                               label={primaryAmountLabel}
@@ -1755,11 +1828,46 @@ function ManagerDashboard() {
 
   const approvalHistoryTable = (
     <section className="space-y-6">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile label="Total Decisions" value={decisionSummary.total} tone="accent" />
-        <MetricTile label="Loan Decisions" value={decisionSummary.loans} tone="success" />
-        <MetricTile label="Transfer Decisions" value={decisionSummary.transfers} tone="default" />
-        <MetricTile label="Today" value={decisionSummary.today} tone="warning" />
+      <div className="stat-grid-4">
+        <StatsCard
+          title="Total Decisions"
+          value={decisionSummary.total}
+          icon={ShieldCheck}
+          accent="bg-blue-500"
+          iconTone="bg-blue-50 text-blue-600"
+          badge={{ text: "All recorded actions", tone: "neutral" }}
+          className="h-full"
+        />
+        <StatsCard
+          title="Loan Decisions"
+          value={decisionSummary.loans}
+          icon={BadgeIndianRupee}
+          accent="bg-emerald-500"
+          iconTone="bg-emerald-50 text-emerald-600"
+          badge={{ text: "Loan outcomes", tone: "success" }}
+          className="h-full"
+        />
+        <StatsCard
+          title="Transfer Decisions"
+          value={decisionSummary.transfers}
+          icon={ListChecks}
+          accent="bg-violet-500"
+          iconTone="bg-violet-50 text-violet-600"
+          badge={{ text: "Approval queue", tone: "neutral" }}
+          className="h-full"
+        />
+        <StatsCard
+          title="Today"
+          value={decisionSummary.today}
+          icon={CalendarClock}
+          accent="bg-amber-500"
+          iconTone="bg-amber-50 text-amber-600"
+          badge={{
+            text: decisionSummary.today > 0 ? "Updated today" : "No actions today",
+            tone: decisionSummary.today > 0 ? "warning" : "success",
+          }}
+          className="h-full"
+        />
       </div>
 
       <SectionCard
@@ -1844,7 +1952,7 @@ function ManagerDashboard() {
   );
 
   const odOverview = (
-    <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <section className="stat-grid-4">
       <StatsCard
         title="Active OD Customers"
         value={dashboardData.stats.odCases}
@@ -1858,6 +1966,7 @@ function ManagerDashboard() {
               : "No high risk",
           tone: dashboardData.stats.criticalOdCustomers > 0 ? "warning" : "success",
         }}
+        className="h-full"
       />
       <StatsCard
         title="Utilized OD"
@@ -1866,6 +1975,7 @@ function ManagerDashboard() {
         accent="bg-amber-500"
         iconTone="bg-amber-50 text-amber-600"
         footer={{ text: `${odPercent}% of sanctioned OD` }}
+        className="h-full"
       />
       <StatsCard
         title="Available OD"
@@ -1874,6 +1984,7 @@ function ManagerDashboard() {
         accent="bg-emerald-500"
         iconTone="bg-emerald-50 text-emerald-600"
         badge={{ text: "Across customers", tone: "neutral" }}
+        className="h-full"
       />
       <StatsCard
         title="High Risk Customers"
@@ -1888,6 +1999,7 @@ function ManagerDashboard() {
               : "No high risk",
           tone: dashboardData.stats.criticalOdCustomers > 0 ? "warning" : "success",
         }}
+        className="h-full"
       />
     </section>
   );
@@ -1920,7 +2032,7 @@ function ManagerDashboard() {
             {odCustomerSummary.attentionCount > 0 ? "Review queue" : "All clear"}
           </span>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricTile
             label="Critical"
             value={odCustomerSummary.criticalCount}
@@ -2329,7 +2441,7 @@ function ManagerDashboard() {
                 className="bottom-full right-0 mb-2 hidden group-hover:block group-focus:block"
               />
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <MetricTile label="Limit" value={formatCurrency(customer.limit)} />
                 <MetricTile label="Used" value={formatCurrency(customer.used)} tone={customer.used > 0 ? "warning" : "success"} />
                 <MetricTile label="Available" value={formatCurrency(customer.available)} tone="success" />
@@ -2578,7 +2690,7 @@ function ManagerDashboard() {
 
   const transactionsSection = (
     <div className="space-y-6">
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="stat-grid-4">
         <StatsCard
           title="Transaction Value"
           value={formatCurrency(transactionSummary.totalValue)}
@@ -2586,6 +2698,7 @@ function ManagerDashboard() {
           accent="bg-blue-500"
           iconTone="bg-blue-50 text-blue-600"
           footer={{ text: `${transactions.length} total transaction${transactions.length === 1 ? "" : "s"}` }}
+          className="h-full"
         />
         <StatsCard
           title="Successful"
@@ -2594,6 +2707,7 @@ function ManagerDashboard() {
           accent="bg-emerald-500"
           iconTone="bg-emerald-50 text-emerald-600"
           badge={{ text: "Completed", tone: "success" }}
+          className="h-full"
         />
         <StatsCard
           title="Pending"
@@ -2605,6 +2719,7 @@ function ManagerDashboard() {
             text: transactionSummary.pendingCount > 0 ? "Needs tracking" : "Clear",
             tone: transactionSummary.pendingCount > 0 ? "warning" : "success",
           }}
+          className="h-full"
         />
         <StatsCard
           title="OD Payoffs"
@@ -2613,6 +2728,7 @@ function ManagerDashboard() {
           accent="bg-violet-500"
           iconTone="bg-violet-50 text-violet-600"
           badge={{ text: `${transactionSummary.failedCount} failed`, tone: transactionSummary.failedCount > 0 ? "warning" : "success" }}
+          className="h-full"
         />
       </section>
 
@@ -2652,14 +2768,14 @@ function ManagerDashboard() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="break-words font-bold text-slate-950">
-                        {transactionTypeLabels[row.key] || row.key}
+                        {getTransactionTypeLabel(row.key)}
                       </p>
                       <p className="mt-1 text-sm font-semibold text-slate-500">
                         {row.count} transaction{row.count === 1 ? "" : "s"}
                       </p>
                     </div>
                     <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-bank-eyebrow">
-                      Type
+                      {getTransactionTypeCategory(row.key)}
                     </span>
                   </div>
                   <p className="mt-4 break-words text-xl font-bold text-slate-950">
@@ -3041,7 +3157,7 @@ function ManagerDashboard() {
       {loanMessage && <div className="alert-success">{loanMessage}</div>}
       {loanError && <div className="alert-error">{loanError}</div>}
 
-      <div className="stat-grid">
+      <div className="stat-grid-4">
         <StatsCard
           title="Pending Loan Reviews"
           value={pendingLoanReviews.length}
@@ -3053,6 +3169,7 @@ function ManagerDashboard() {
               ? { text: "Needs review", tone: "warning" }
               : { text: "Queue clear", tone: "success" }
           }
+          className="h-full"
         />
         <StatsCard
           title="Approved For Disbursal"
@@ -3061,6 +3178,7 @@ function ManagerDashboard() {
           accent="bg-emerald-500"
           iconTone="bg-emerald-50 text-emerald-600"
           footer={{ text: "Awaiting release to customer account" }}
+          className="h-full"
         />
         <StatsCard
           title="Disbursed Loan Value"
@@ -3069,6 +3187,7 @@ function ManagerDashboard() {
           accent="bg-violet-500"
           iconTone="bg-violet-50 text-violet-600"
           footer={{ text: `${disbursedLoans.length} active loan(s)` }}
+          className="h-full"
         />
         <StatsCard
           title="Available Lending Funds"
@@ -3077,6 +3196,7 @@ function ManagerDashboard() {
           accent="bg-blue-500"
           iconTone="bg-blue-50 text-blue-600"
           footer={{ text: `${formatCurrency(settlementAccount.balance || 0)} settlement balance` }}
+          className="h-full"
         />
       </div>
 
@@ -3664,7 +3784,7 @@ function ManagerDashboard() {
         subtitle="Collection signals for active loans and customer follow-up."
         icon={Gauge}
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricTile
             label="Active Loans"
             value={loanPortfolioHealth.activeCount}
@@ -3768,7 +3888,7 @@ function ManagerDashboard() {
         </div>
       </SectionCard>
 
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricTile label="Approved" value={loans.filter((loan) => loan.status === "approved").length} tone="warning" />
         <MetricTile label="Disbursed" value={loans.filter((loan) => loan.status === "disbursed").length} tone="success" />
         <MetricTile label="Closed" value={loans.filter((loan) => loan.status === "closed").length} tone="accent" />
@@ -4128,60 +4248,62 @@ function ManagerDashboard() {
 
   const dashboardWorkbench = (
     <div className="space-y-6">
-      {/* Top Split Hero & Stats Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Lending Pool Card (Left) */}
-        <div className="lg:col-span-1">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(340px,450px)_minmax(300px,450px)] lg:items-stretch lg:justify-start">
+        <div className="lg:h-[330px]">
           <div
-            className="relative flex h-60 w-full flex-col justify-between overflow-hidden rounded-2xl border border-white/10 p-6 text-white shadow-xl shadow-slate-950/25"
+            className="relative flex min-h-[300px] w-full flex-col justify-between overflow-hidden rounded-[1.4rem] border border-white/10 bg-[linear-gradient(135deg,#1d2c4c_0%,#45659f_50%,#39217d_100%)] p-7 text-white shadow-xl shadow-slate-950/25 lg:h-full"
             style={{
-              background: "linear-gradient(135deg, #0b192c 0%, #1e3e62 48%, #002244 100%)",
+              maxWidth: "450px",
             }}
           >
-            {/* Card Decorative background overlay */}
-            <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-white/5 blur-3xl -mr-16 -mt-16 pointer-events-none" />
-            <div className="absolute left-0 bottom-0 h-32 w-32 rounded-full bg-white/5 blur-2xl -ml-16 -mb-16 pointer-events-none" />
-            
-            {/* Header */}
-            <div className="flex justify-between items-start">
+            <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-40 w-40 rounded-full bg-white/5 blur-3xl" />
+            <div className="pointer-events-none absolute bottom-0 left-0 -mb-16 -ml-16 h-32 w-32 rounded-full bg-white/5 blur-2xl" />
+
+            <div className="relative flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-extrabold tracking-widest text-white/60">ADNATE BANK</p>
-                <p className="text-[9px] font-bold text-white/40 italic">Lending & Liquidity</p>
+                <p className="text-sm font-black uppercase tracking-wider text-blue-100/70">
+                  ADNATE BANK
+                </p>
+                <p className="mt-1 text-sm font-bold italic text-blue-100/45">
+                  Lending & Liquidity
+                </p>
               </div>
-              <span className="text-[10px] font-extrabold tracking-wider bg-white/10 px-2 py-0.5 rounded backdrop-blur">
+              <span className="rounded-md bg-white/13 px-3 py-2 text-sm font-black tracking-wide backdrop-blur">
                 Manager View
               </span>
             </div>
 
-            {/* Balance */}
-            <div>
-              <p className="text-[11px] font-bold text-white/50 uppercase tracking-wider">Available lending funds</p>
-              <p className="text-3xl font-black text-white mt-1 select-all">
+            <div className="relative">
+              <p className="text-sm font-black uppercase tracking-wide text-blue-100/55">
+                Available Lending Funds
+              </p>
+              <p className="mt-3 break-words text-5xl font-black leading-none text-white">
                 {formatCurrency(settlementAccount.availableForDisbursement || 0)}
               </p>
             </div>
 
-            {/* Footer details */}
-            <div className="flex justify-between items-end">
+            <div className="relative grid grid-cols-2 gap-4">
               <div>
-                <p className="text-[9px] font-semibold text-white/40 uppercase">Total Pool Balance</p>
-                <p className="text-sm font-bold text-white tracking-wide truncate max-w-[150px]">
+                <p className="text-xs font-black uppercase text-blue-100/45">Total Pool Balance</p>
+                <p className="mt-2 truncate text-lg font-black tracking-wide text-white">
                   {formatCurrency(settlementAccount.balance || 0)}
                 </p>
               </div>
               {settlementAccount.accountNumber && (
-                <div className="text-right">
-                  <p className="text-[9px] font-semibold text-white/40 uppercase">Account Number</p>
-                  <div className="flex items-center gap-1.5 justify-end">
-                    <p className="text-xs font-bold text-white tracking-wider">
+                <div className="min-w-0 text-right">
+                  <p className="text-xs font-black uppercase text-blue-100/45">Account Number</p>
+                  <div className="mt-2 flex items-center justify-end gap-1.5">
+                    <p className="truncate text-lg font-black tracking-wide text-white">
                       {maskAccountNumber(settlementAccount.accountNumber)}
                     </p>
                     <button
+                      type="button"
                       onClick={() => handleCopyAccount(settlementAccount.accountNumber)}
-                      className="rounded p-1 hover:bg-white/15 active:scale-95 text-white/65 hover:text-white transition cursor-pointer"
+                      className="rounded p-1 text-white/65 transition hover:bg-white/15 hover:text-white active:scale-95"
                       title="Copy Account Number"
+                      aria-label="Copy settlement account number"
                     >
-                      <Copy size={12} />
+                      <Copy size={16} />
                     </button>
                   </div>
                 </div>
@@ -4190,8 +4312,7 @@ function ManagerDashboard() {
           </div>
         </div>
 
-        {/* 2x2 Stats Cards (Right) */}
-        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-6 lg:h-[330px] lg:grid-rows-2">
           <StatsCard
             title="Pending Decisions"
             value={pendingApprovals.length}
@@ -4204,20 +4325,7 @@ function ManagerDashboard() {
               tone: pendingApprovals.length > 0 ? "warning" : "success",
             }}
             footer={{ text: `${formatCurrency(pendingApprovalValue)} total waiting` }}
-          />
-
-          <StatsCard
-            title="Deposit Approvals"
-            value={pendingDepositApprovals.length}
-            icon={BadgeIndianRupee}
-            accent="bg-blue-500"
-            iconTone="bg-blue-50 text-blue-600"
-            onClick={() => navigate("/manager/deposit-approvals")}
-            badge={{
-              text: pendingDepositApprovals.length > 0 ? "Needs review" : "Queue clear",
-              tone: pendingDepositApprovals.length > 0 ? "warning" : "success",
-            }}
-            footer={{ text: `${formatCurrency(pendingDepositApprovalValue)} requested` }}
+            className="h-full"
           />
 
           <StatsCard
@@ -4232,16 +4340,7 @@ function ManagerDashboard() {
               tone: odCustomerSummary.attentionCount > 0 ? "warning" : "success",
             }}
             footer={{ text: `${formatCurrency(utilizedOd)} utilized OD` }}
-          />
-
-          <StatsCard
-            title="Decisions Today"
-            value={decisionsToday}
-            icon={CalendarClock}
-            accent="bg-emerald-500"
-            iconTone="bg-emerald-50 text-emerald-600"
-            onClick={() => navigate("/manager/approval-history")}
-            badge={{ text: "Recorded actions", tone: "success" }}
+            className="h-full"
           />
         </div>
       </div>
@@ -4277,7 +4376,7 @@ function ManagerDashboard() {
                         {approval.customer || "Customer"}
                       </p>
                       <p className="mt-1 text-sm font-semibold text-slate-500">
-                        {transactionTypeLabels[approval.type] || approval.type || "Transfer"} from{" "}
+                        {getTransactionTypeLabel(approval.type)} from{" "}
                         {maskAccountNumber(approval.account)}
                       </p>
                       <p className="mt-2 text-xs font-semibold text-slate-500">
@@ -4352,48 +4451,70 @@ function ManagerDashboard() {
 
         <SectionCard
           title="Operations Watch"
-          subtitle="A quick view of items that usually need same-day follow-up."
+          subtitle="Key manager queues in one tap."
           icon={Gauge}
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <MetricTile label="Active OD Accounts" value={odCustomerSummary.activeCount} tone="accent" />
-            <MetricTile label="Loan Reviews" value={pendingLoanReviews.length} tone={pendingLoanReviews.length > 0 ? "warning" : "success"} />
-            <MetricTile label="Deposit Approvals" value={pendingDepositApprovals.length} tone={pendingDepositApprovals.length > 0 ? "warning" : "success"} />
-            <MetricTile label="Blocked OD" value={odCustomerSummary.blockedCount} tone={odCustomerSummary.blockedCount > 0 ? "danger" : "success"} />
-          </div>
-          <div className="mt-4 grid gap-2">
-            <button
-              type="button"
-              onClick={() => navigate("/manager/loans")}
-              className="inline-flex items-center justify-between rounded-lg border border-bank-card-border bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-bank-surface"
-            >
-              Review loan applications
-              <ArrowRight size={17} />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/manager/deposit-approvals")}
-              className="inline-flex items-center justify-between rounded-lg border border-bank-card-border bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-bank-surface"
-            >
-              Review deposit approvals
-              <ArrowRight size={17} />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/manager/overdraft")}
-              className="inline-flex items-center justify-between rounded-lg border border-bank-card-border bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-bank-surface"
-            >
-              Review overdraft accounts
-              <ArrowRight size={17} />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/manager/policies")}
-              className="inline-flex items-center justify-between rounded-lg border border-bank-card-border bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-bank-surface"
-            >
-              Check tier policies
-              <ArrowRight size={17} />
-            </button>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              {
+                key: "blocked-od",
+                title: "Blocked OD",
+                value: odCustomerSummary.blockedCount,
+                icon: ShieldAlert,
+                path: "/manager/overdraft",
+                iconTone: "bg-red-50 text-red-600",
+                tone:
+                  odCustomerSummary.blockedCount > 0
+                    ? "border-red-100 hover:border-red-200"
+                    : "border-bank-card-border hover:border-emerald-200",
+              },
+              {
+                key: "loan-reviews",
+                title: "Loan Reviews",
+                value: pendingLoanReviews.length,
+                icon: BadgeIndianRupee,
+                path: "/manager/loans",
+                iconTone: "bg-amber-50 text-amber-600",
+                tone:
+                  pendingLoanReviews.length > 0
+                    ? "border-amber-100 hover:border-amber-200"
+                    : "border-bank-card-border hover:border-emerald-200",
+              },
+              {
+                key: "deposit-approvals",
+                title: "Deposits",
+                value: pendingDepositApprovals.length,
+                icon: PiggyBank,
+                path: "/manager/deposit-approvals",
+                iconTone: "bg-cyan-50 text-cyan-600",
+                tone:
+                  pendingDepositApprovals.length > 0
+                    ? "border-cyan-100 hover:border-cyan-200"
+                    : "border-bank-card-border hover:border-emerald-200",
+              },
+              {
+                key: "active-od",
+                title: "Active OD",
+                value: odCustomerSummary.activeCount,
+                icon: CircleDollarSign,
+                path: "/manager/overdraft",
+                iconTone: "bg-violet-50 text-violet-600",
+                tone: "border-violet-100 hover:border-violet-200",
+              },
+            ].map(({ key, title, value, icon: Icon, path, tone, iconTone }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => navigate(path)}
+                className={`group flex min-h-28 flex-col items-center justify-center rounded-xl border bg-white p-3 text-center transition hover:-translate-y-0.5 hover:bg-bank-surface/40 hover:shadow-sm ${tone}`}
+              >
+                <p className="text-2xl font-black leading-none text-slate-950">{value}</p>
+                <div className={`mt-2 rounded-lg p-2.5 ${iconTone}`}>
+                  <Icon size={19} />
+                </div>
+                <p className="mt-2 max-w-full break-words text-xs font-black text-slate-950 sm:text-[13px]">{title}</p>
+              </button>
+            ))}
           </div>
         </SectionCard>
       </section>
@@ -4507,7 +4628,7 @@ function ManagerDashboard() {
         <PageHeader
           eyebrow={activeSection === "dashboard" ? "Manager Control Panel" : undefined}
           title={activeSection === "dashboard" ? "Manager Operations" : pageTitle}
-          subtitle="Monitor approvals, overdraft activity, customer activity, and alerts."
+          subtitle={pageSubtitle}
         >
           <div className="flex items-center gap-3">
             <button
@@ -4520,9 +4641,10 @@ function ManagerDashboard() {
               <Bell size={20} />
             </button>
 
-            <div
+            <button
+              type="button"
               onClick={() => navigate("/manager/profile")}
-              className="flex items-center gap-3 bg-white border border-bank-card-border p-2 pr-4 rounded-full shadow-sm hover:border-bank-accent/45 transition cursor-pointer"
+              className="flex items-center gap-3 rounded-full border border-bank-card-border bg-white p-2 pr-4 shadow-sm transition hover:border-bank-accent/45"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bank-sidebar text-xs font-bold text-white shadow-sm">
                 {user?.name ? user.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "MG"}
@@ -4532,7 +4654,7 @@ function ManagerDashboard() {
                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5 leading-none">{user?.email || "manager@adnatebank.com"}</p>
               </div>
               <ChevronRight size={14} className="text-slate-400" />
-            </div>
+            </button>
 
             <button type="button" onClick={handleLogout} className="btn-danger-soft cursor-pointer" aria-label="Logout">
               <LogOut size={16} />
@@ -4540,33 +4662,6 @@ function ManagerDashboard() {
             </button>
           </div>
         </PageHeader>
-
-        {![
-          "dashboard",
-          "approval-history",
-          "overdraft",
-          "policies",
-          "profile",
-          "loan",
-          "loans",
-          "loan-portfolio",
-          "settlement",
-        ].includes(section) && (
-          <div className="stat-grid">
-            <StatsCard
-              title="Pending Approvals"
-              value={pendingApprovals.length}
-              icon={ListChecks}
-              accent="bg-violet-500"
-              iconTone="bg-violet-50 text-violet-600"
-              badge={
-                pendingApprovals.length > 0
-                  ? { text: "Requires action", tone: "warning" }
-                : { text: "Queue clear", tone: "success" }
-              }
-            />
-          </div>
-        )}
 
         {contentBySection[activeSection] ?? contentBySection.dashboard}
 

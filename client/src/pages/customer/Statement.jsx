@@ -20,6 +20,7 @@ import { getCustomerAccounts } from "../../utils/overdraft";
 import {
   getCustomerTransactionTitle,
   getTransactionStatusLabel,
+  getTransactionTypeLabel,
   isLoanTransaction,
 } from "../../utils/ui";
 
@@ -141,9 +142,6 @@ const statusBadgeClass = (status) => {
 
   return "bg-slate-100 text-slate-600";
 };
-
-const formatTransactionType = (type) =>
-  String(type || "bank-transfer").replaceAll("-", " ").toUpperCase();
 
 const getApprovalBadge = (transaction) => {
   if (transaction.approvalStatus === "approved") return "Manager Approved";
@@ -820,7 +818,7 @@ const Statement = () => {
                             {getTransactionStatusLabel(statement.status)}
                           </span>
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
-                            {formatTransactionType(statement.transactionType)}
+                            {getTransactionTypeLabel(statement.transactionType)}
                           </span>
                           {statement.approvalBadge && statement.approvalStatus !== "rejected" && (
                             <span

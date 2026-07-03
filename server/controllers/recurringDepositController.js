@@ -6,6 +6,7 @@ const DepositApprovalRequest = require('../models/DepositApprovalRequest');
 const Transaction = require('../models/Transaction');
 const User = require('../models/User');
 const { ensureBankAccountsForUser, syncCustomerAccounts, toWholeRupees } = require('../utils/customerAccounts');
+const { calculateDepositEligibility } = require('../utils/depositEligibility');
 const {
   sendDepositRequestEmail,
   writeDepositRequestNotifications,
@@ -326,6 +327,12 @@ const createRecurringDeposit = async (req, res) => {
         throw new Error('An RD creation request is already pending manager approval');
       }
 
+      const eligibility = calculateDepositEligibility({
+        customer,
+        paymentAccount,
+        requestedAmount: installment,
+      });
+
       const [approvalRequest] = await DepositApprovalRequest.create(
         [
           {
@@ -345,6 +352,9 @@ const createRecurringDeposit = async (req, res) => {
               startDate: openingDate,
             },
             calculation,
+            eligibilityScore: eligibility.score,
+            eligibilityRecommendation: eligibility.recommendation,
+            eligibilityDetails: eligibility.details,
           },
         ],
         { session }
@@ -372,6 +382,10 @@ const createRecurringDeposit = async (req, res) => {
 
     res.status(202).json({ ...responsePayload, email });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'An RD creation request is already pending manager approval' });
+    }
+
     res.status(400).json({ message: error.message || 'Unable to create RD request' });
   } finally {
     session.endSession();

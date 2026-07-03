@@ -12,7 +12,12 @@ import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
 import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../data/mockData";
 import { getCustomerAccounts } from "../../utils/overdraft";
-import { getCustomerTransactionTitle, getTransactionStatusLabel, isLoanTransaction } from "../../utils/ui";
+import {
+  getCustomerTransactionTitle,
+  getTransactionStatusLabel,
+  getTransactionTypeLabel,
+  isLoanTransaction,
+} from "../../utils/ui";
 
 const statusBadge = (status) => {
   const normalized = String(status).toLowerCase();
@@ -30,9 +35,6 @@ const statusBadge = (status) => {
 
 const formatAccount = (accountNumber) =>
   accountNumber ? maskAccountNumber(accountNumber) : "Not available";
-
-const formatTransactionType = (type) =>
-  String(type || "bank-transfer").replaceAll("-", " ").toUpperCase();
 
 const getLoanReference = (transaction) =>
   transaction.businessRefId || transaction.toAccountNumber || "Loan";
@@ -244,7 +246,7 @@ const Transactions = () => {
                             {getTransactionStatusLabel(transaction.status)}
                           </span>
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase text-slate-500">
-                            {formatTransactionType(transaction.type)}
+                            {getTransactionTypeLabel(transaction.type)}
                           </span>
                           {transaction.approvalBadge && (
                             <span
