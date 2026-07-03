@@ -2,9 +2,9 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 
 import { AuthProvider } from "../context/AuthContext";
+import Login from "../pages/auth/Login";
 import ProtectedRoutes from "./ProtectedRoutes";
 
-const Login = lazy(() => import("../pages/auth/Login"));
 const ForcePasswordChange = lazy(() => import("../pages/auth/ForcePasswordChange"));
 const AdminDashboard = lazy(() => import("../pages/admin/Dashboard"));
 const AdminCustomers = lazy(() => import("../pages/admin/Customers"));
