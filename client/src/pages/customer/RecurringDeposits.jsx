@@ -26,6 +26,7 @@ import { useToast } from "../../components/ui/useToast";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import { useAuth } from "../../context/useAuth";
 import DashboardLayout from "../../layouts/DashboardLayout";
+import { showEmailDeliveryToast } from "../../utils/emailToast";
 import { formatCurrency } from "../../utils/format";
 import { getCustomerAccounts } from "../../utils/overdraft";
 
@@ -277,11 +278,12 @@ const RecurringDeposits = ({ embedded = false }) => {
 
     setIsSubmitting(true);
     try {
-      await api.post("/recurring-deposits", {
+      const { data } = await api.post("/recurring-deposits", {
         ...form,
         linkedAccountNumber: selectedLinkedAccountNumber,
       });
       toast.success("RD request submitted for manager approval. First installment will be debited only after approval.");
+      showEmailDeliveryToast(toast, data.email, "RD request email sent to your registered email.");
       setForm((current) => ({
         ...initialForm,
         linkedAccountNumber: hasMultipleCustomerAccounts ? "" : current.linkedAccountNumber || defaultAccountNumber,
@@ -301,6 +303,9 @@ const RecurringDeposits = ({ embedded = false }) => {
     try {
       const { data } = await api.post(`/recurring-deposits/${rd.id}/${path}`);
       toast.success(path === "premature-withdrawal" ? "RD withdrawal request submitted for manager approval." : data.message || successMessage);
+      if (path === "premature-withdrawal") {
+        showEmailDeliveryToast(toast, data.email, "RD withdrawal request email sent to your registered email.");
+      }
       await loadRecurringDeposits();
       await loadApprovalRequests();
       if (path === "premature-withdrawal") {

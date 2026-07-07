@@ -243,8 +243,11 @@ const sendDuplicateLoanActionResponse = async ({
 };
 
 const sendLoanEmail = async ({ customer, subject, text, html }) => {
-  if (!customer?.email) return;
-  await sendEmail({ to: customer.email, subject, text, html });
+  if (!customer?.email) {
+    return { sent: false, message: 'Customer email is not available.' };
+  }
+
+  return sendEmail({ to: customer.email, subject, text, html });
 };
 
 const getLoanTransactionMeta = ({ loan, title, subtitle = '', direction = 'debit' }) => ({
@@ -1750,10 +1753,31 @@ const createLoan = async (req, res) => {
   });
 
   const responseLoan = await Loan.findById(loan._id).populate('customer', 'name customerId');
+  const email = await sendLoanEmail({
+    customer,
+    subject: `Loan application ${loan.loanId} submitted`,
+    text: [
+      `Dear ${customer.name || 'Customer'},`,
+      `Your ${typeRule.label} application ${loan.loanId} has been submitted for manager review.`,
+      `Requested amount: ${money(amount)}`,
+      `Tenure: ${tenureMonths} months`,
+      `Estimated EMI: ${money(emiAmount)}`,
+      'You will be notified after the manager reviews your application.',
+    ].join('\n'),
+    html: `
+      <p>Dear <strong>${customer.name || 'Customer'}</strong>,</p>
+      <p>Your <strong>${typeRule.label}</strong> application <strong>${loan.loanId}</strong> has been submitted for manager review.</p>
+      <p><strong>Requested amount:</strong> ${money(amount)}</p>
+      <p><strong>Tenure:</strong> ${tenureMonths} months</p>
+      <p><strong>Estimated EMI:</strong> ${money(emiAmount)}</p>
+      <p>You will be notified after the manager reviews your application.</p>
+    `,
+  });
 
   res.status(201).json({
     message: 'Loan application submitted to manager review.',
     loan: serializeLoan(responseLoan, activeLoanCount),
+    email,
   });
 };
 

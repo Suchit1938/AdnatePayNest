@@ -555,12 +555,7 @@ const postMonthlyInstallment = async (req, res) => {
       };
     });
 
-    const email = await sendDepositRequestEmail({
-      customer: req.user,
-      request: responsePayload.approvalRequest,
-    });
-
-    res.json({ ...responsePayload, email });
+    res.json(responsePayload);
   } catch (error) {
     res.status(400).json({ message: error.message || 'Unable to post RD installment' });
   } finally {
@@ -655,7 +650,12 @@ const requestPrematureWithdrawal = async (req, res) => {
       };
     });
 
-    res.json(responsePayload);
+    const email = await sendDepositRequestEmail({
+      customer: req.user,
+      request: responsePayload.approvalRequest,
+    });
+
+    res.json({ ...responsePayload, email });
   } catch (error) {
     res.status(400).json({ message: error.message || 'Unable to withdraw RD' });
   } finally {

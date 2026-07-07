@@ -26,6 +26,7 @@ import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import { useToast } from "../../components/ui/useToast";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
+import { showEmailDeliveryToast } from "../../utils/emailToast";
 import { formatCurrency } from "../../utils/format";
 import { getTierTone } from "../../utils/ui";
 
@@ -898,6 +899,7 @@ const Loans = () => {
       const { data } = await api.post("/loans", payload);
 
       toast.success(data.message || "Loan application submitted.");
+      showEmailDeliveryToast(toast, data.email, "Loan application email sent to your registered email.");
       setForm(initialForm);
       setIsCalculatorAppliedToForm(false);
       setSupportingDetails(initialSupportingDetails);

@@ -18,12 +18,18 @@ const emailPass = () => envValue('EMAIL_PASS').replace(/\s/g, '');
 const emailPort = () => Number(envValue('EMAIL_PORT', '587'));
 const emailFrom = () => envValue('EMAIL_FROM') || emailUser();
 const resendApiKey = () => envValue('RESEND_API_KEY');
+const gmailClientId = () => envValue('GMAIL_CLIENT_ID');
+const gmailClientSecret = () => envValue('GMAIL_CLIENT_SECRET');
+const gmailRefreshToken = () => envValue('GMAIL_REFRESH_TOKEN');
+const gmailUser = () => envValue('GMAIL_USER') || emailFrom();
 const emailSecure = () => {
   const value = envValue('EMAIL_SECURE').toLowerCase();
   return value === 'true' || emailPort() === 465;
 };
 
 const hasResendConfig = () => Boolean(resendApiKey() && envValue('EMAIL_FROM'));
+const hasGmailApiConfig = () =>
+  Boolean(gmailClientId() && gmailClientSecret() && gmailRefreshToken() && gmailUser());
 
 const hasSmtpConfig = () =>
   Boolean(
@@ -34,7 +40,7 @@ const hasSmtpConfig = () =>
     !isPlaceholder(emailPass())
   );
 
-const hasEmailConfig = () => hasResendConfig() || hasSmtpConfig();
+const hasEmailConfig = () => hasResendConfig() || hasGmailApiConfig() || hasSmtpConfig();
 const isLocalEmailFallbackEnabled = () => {
   const configuredValue = envValue('EMAIL_LOCAL_FALLBACK').toLowerCase();
 
@@ -166,6 +172,183 @@ const sendMailWithResend = async ({ from, to, subject, text, html, attachments }
     messageId: result?.id,
   };
 };
+
+const encodeBase64Url = (value) =>
+  Buffer.from(value)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+
+const encodeHeader = (value) => {
+  const cleanValue = String(value || '').replace(/[\r\n]+/g, ' ').trim();
+
+  return /^[\x00-\x7F]*$/.test(cleanValue)
+    ? cleanValue
+    : `=?UTF-8?B?${Buffer.from(cleanValue).toString('base64')}?=`;
+};
+
+const chunkBase64 = (value) => String(value || '').match(/.{1,76}/g)?.join('\r\n') || '';
+
+const getAttachmentContentType = (attachment = {}) => {
+  if (attachment.contentType) return attachment.contentType;
+
+  const fileName = String(attachment.filename || attachment.path || '').toLowerCase();
+  if (fileName.endsWith('.pdf')) return 'application/pdf';
+  if (fileName.endsWith('.png')) return 'image/png';
+  if (fileName.endsWith('.jpg') || fileName.endsWith('.jpeg')) return 'image/jpeg';
+  if (fileName.endsWith('.webp')) return 'image/webp';
+
+  return 'application/octet-stream';
+};
+
+const getAttachmentContent = (attachment = {}) => {
+  if (attachment.content) {
+    return Buffer.isBuffer(attachment.content)
+      ? attachment.content
+      : Buffer.from(String(attachment.content));
+  }
+
+  return attachment.path ? fs.readFileSync(attachment.path) : null;
+};
+
+const createMimePart = ({ contentType, content, encoding = 'quoted-printable', extraHeaders = [] }) =>
+  [
+    `Content-Type: ${contentType}`,
+    `Content-Transfer-Encoding: ${encoding}`,
+    ...extraHeaders,
+    '',
+    content,
+  ].join('\r\n');
+
+const buildGmailMimeMessage = ({ from, to, subject, text, html, attachments = [] }) => {
+  const recipients = Array.isArray(to) ? to.join(', ') : to;
+  const headers = [
+    `From: ${encodeHeader(from)}`,
+    `To: ${recipients}`,
+    `Subject: ${encodeHeader(subject)}`,
+    'MIME-Version: 1.0',
+  ];
+  const bodyText = text || String(html || '').replace(/<[^>]*>/g, ' ');
+  const bodyHtml = html || buildHtmlFromText(text);
+  const textPart = createMimePart({
+    contentType: 'text/plain; charset="UTF-8"',
+    content: bodyText,
+    encoding: '8bit',
+  });
+  const htmlPart = createMimePart({
+    contentType: 'text/html; charset="UTF-8"',
+    content: bodyHtml,
+    encoding: '8bit',
+  });
+  const alternativeBoundary = `alt_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const alternativeBody = [
+    `--${alternativeBoundary}`,
+    textPart,
+    `--${alternativeBoundary}`,
+    htmlPart,
+    `--${alternativeBoundary}--`,
+  ].join('\r\n');
+  const alternativePart = createMimePart({
+    contentType: `multipart/alternative; boundary="${alternativeBoundary}"`,
+    content: alternativeBody,
+    encoding: '7bit',
+  });
+
+  if (!attachments.length) {
+    return [
+      ...headers,
+      `Content-Type: multipart/alternative; boundary="${alternativeBoundary}"`,
+      '',
+      alternativeBody,
+    ].join('\r\n');
+  }
+
+  const mixedBoundary = `mixed_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const attachmentParts = attachments
+    .filter((attachment) => !attachment.cid)
+    .map((attachment) => {
+      const content = getAttachmentContent(attachment);
+      if (!content) return '';
+
+      const filename = encodeHeader(attachment.filename || 'attachment');
+
+      return [
+        `--${mixedBoundary}`,
+        createMimePart({
+          contentType: `${getAttachmentContentType(attachment)}; name="${filename}"`,
+          content: chunkBase64(content.toString('base64')),
+          encoding: 'base64',
+          extraHeaders: [`Content-Disposition: attachment; filename="${filename}"`],
+        }),
+      ].join('\r\n');
+    })
+    .filter(Boolean);
+
+  return [
+    ...headers,
+    `Content-Type: multipart/mixed; boundary="${mixedBoundary}"`,
+    '',
+    `--${mixedBoundary}`,
+    alternativePart,
+    ...attachmentParts,
+    `--${mixedBoundary}--`,
+  ].join('\r\n');
+};
+
+const getGmailAccessToken = async () => {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      client_id: gmailClientId(),
+      client_secret: gmailClientSecret(),
+      refresh_token: gmailRefreshToken(),
+      grant_type: 'refresh_token',
+    }),
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok || !result.access_token) {
+    throw new Error(result.error_description || result.error || 'Unable to refresh Gmail API access token.');
+  }
+
+  return result.access_token;
+};
+
+const sendMailWithGmailApi = async ({ from, to, subject, text, html, attachments }) => {
+  const accessToken = await getGmailAccessToken();
+  const mimeMessage = buildGmailMimeMessage({
+    from,
+    to,
+    subject,
+    text,
+    html,
+    attachments,
+  });
+  const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      raw: encodeBase64Url(mimeMessage),
+    }),
+  });
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(result?.error?.message || `Gmail API rejected the email with status ${response.status}.`);
+  }
+
+  return {
+    messageId: result.id,
+  };
+};
 const getLogoAttachment = () =>
   fs.existsSync(logoPath)
     ? {
@@ -230,7 +413,7 @@ const addLogoAttachment = (attachments = []) => {
 
 const sendEmail = async ({ to, subject, text, html, attachments }) => {
   if (!hasEmailConfig()) {
-    const message = 'RESEND_API_KEY + EMAIL_FROM or SMTP settings are missing.';
+    const message = 'Email API or SMTP settings are missing.';
 
     if (isLocalEmailFallbackEnabled()) {
       return logLocalEmail({ to, subject, text, html }, message);
@@ -244,7 +427,7 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
     };
   }
 
-  const from = emailFrom();
+  const from = hasGmailApiConfig() ? gmailUser() : emailFrom();
   const commonMailOptions = {
     from,
     to,
@@ -257,7 +440,9 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
   try {
     let info;
 
-    if (hasResendConfig()) {
+    if (hasGmailApiConfig()) {
+      info = await sendMailWithGmailApi(commonMailOptions);
+    } else if (hasResendConfig()) {
       info = await sendMailWithResend(commonMailOptions);
     } else {
       const smtpMailOptions = {

@@ -24,6 +24,7 @@ import { useToast } from "../components/ui/useToast";
 import usePaginatedRows from "../components/ui/usePaginatedRows";
 import { useAuth } from "../context/useAuth";
 import DashboardLayout from "../layouts/DashboardLayout";
+import { showEmailDeliveryToast } from "../utils/emailToast";
 import { formatCurrency } from "../utils/format";
 
 const initialForm = {
@@ -317,8 +318,9 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
 
       fixedDepositPayload.linkedAccountNumber = selectedLinkedAccountNumber;
 
-      await api.post("/fixed-deposits", fixedDepositPayload);
+      const { data } = await api.post("/fixed-deposits", fixedDepositPayload);
       toast.success("FD request submitted for manager approval. Amount will be debited only after approval.");
+      showEmailDeliveryToast(toast, data.email, "FD request email sent to your registered email.");
       setForm({
         ...initialForm,
         interestRate: "",
@@ -337,8 +339,11 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
   const runFdAction = async (fd, action, successMessage) => {
     setUpdatingId(`${fd.id}:${action}`);
     try {
-      await api.post(`/fixed-deposits/${fd.id}/${action}`);
+      const { data } = await api.post(`/fixed-deposits/${fd.id}/${action}`);
       toast.success(action === "premature-withdrawal" ? "FD withdrawal request submitted for manager approval." : successMessage);
+      if (action === "premature-withdrawal") {
+        showEmailDeliveryToast(toast, data.email, "FD withdrawal request email sent to your registered email.");
+      }
       await loadFixedDeposits();
       await loadApprovalRequests();
       if (action === "premature-withdrawal") {
