@@ -18,9 +18,10 @@ const emailPass = () => envValue('EMAIL_PASS').replace(/\s/g, '');
 const emailPort = () => Number(envValue('EMAIL_PORT', '587'));
 const emailFrom = () => envValue('EMAIL_FROM') || emailUser();
 const resendApiKey = () => envValue('RESEND_API_KEY');
-const gmailClientId = () => envValue('GMAIL_CLIENT_ID');
-const gmailClientSecret = () => envValue('GMAIL_CLIENT_SECRET');
-const gmailRefreshToken = () => envValue('GMAIL_REFRESH_TOKEN');
+const gmailCredential = (key) => envValue(key).replace(/\s/g, '');
+const gmailClientId = () => gmailCredential('GMAIL_CLIENT_ID');
+const gmailClientSecret = () => gmailCredential('GMAIL_CLIENT_SECRET');
+const gmailRefreshToken = () => gmailCredential('GMAIL_REFRESH_TOKEN');
 const gmailUser = () => envValue('GMAIL_USER') || emailFrom();
 const emailSecure = () => {
   const value = envValue('EMAIL_SECURE').toLowerCase();

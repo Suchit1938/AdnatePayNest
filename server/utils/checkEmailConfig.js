@@ -5,12 +5,13 @@ const nodemailer = require('nodemailer');
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
 const envValue = (key, fallback = '') => String(process.env[key] ?? fallback).trim();
+const compactEnvValue = (key) => envValue(key).replace(/\s/g, '');
 
 const verifyGmailApiConfig = async () => {
   const gmailUser = envValue('GMAIL_USER') || envValue('EMAIL_FROM');
-  const clientId = envValue('GMAIL_CLIENT_ID');
-  const clientSecret = envValue('GMAIL_CLIENT_SECRET');
-  const refreshToken = envValue('GMAIL_REFRESH_TOKEN');
+  const clientId = compactEnvValue('GMAIL_CLIENT_ID');
+  const clientSecret = compactEnvValue('GMAIL_CLIENT_SECRET');
+  const refreshToken = compactEnvValue('GMAIL_REFRESH_TOKEN');
 
   if (!clientId || !clientSecret || !refreshToken || !gmailUser) {
     return false;
