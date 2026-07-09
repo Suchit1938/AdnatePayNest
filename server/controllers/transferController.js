@@ -12,6 +12,7 @@ const { DEFAULT_MONTHLY_OD_USES, getAccountTypeOdRule } = require('../utils/acco
 const { sendEmail } = require('../utils/email');
 const { drawLogo } = require('../utils/branding');
 const { writeSystemLog } = require('../utils/systemLog');
+const { writeLedgerEntries } = require('../utils/ledger');
 
 const serializeTransaction = (transaction, approvalDetail = {}) => ({
   id: transaction.transactionId,
@@ -1096,6 +1097,37 @@ const createTransfer = async (req, res) => {
       ],
       { session }
     );
+    const transactionId = transaction[0].transactionId;
+
+    await writeLedgerEntries(
+      [
+        {
+          transactionId,
+          accountNumber: senderBankAccount.accountNumber,
+          accountType: 'customer',
+          direction: 'debit',
+          amount: transferAmount,
+          balanceAfter: senderBankAccount.walletBalance,
+          description: `Transfer to ${receiver.name}`,
+          businessRefType: 'Transaction',
+          businessRefId: transactionId,
+          requestId: req.requestId,
+        },
+        {
+          transactionId,
+          accountNumber: receiverBankAccount.accountNumber,
+          accountType: 'customer',
+          direction: 'credit',
+          amount: transferAmount,
+          balanceAfter: receiverBankAccount.walletBalance,
+          description: `Transfer from ${sender.name}`,
+          businessRefType: 'Transaction',
+          businessRefId: transactionId,
+          requestId: req.requestId,
+        },
+      ],
+      { session }
+    );
 
     await writeSystemLog(
       {
@@ -1104,9 +1136,10 @@ const createTransfer = async (req, res) => {
         actor: sender._id,
         actorName: sender.name,
         entityType: 'Transaction',
-        entityId: transaction[0].transactionId,
+        entityId: transactionId,
         severity: 'success',
         metadata: {
+          requestId: req.requestId,
           amount: transferAmount,
           customerName: sender.name,
           receiverName: receiver.name,
@@ -1320,6 +1353,7 @@ const createOwnAccountTransfer = async (req, res) => {
     }
 
     const currentBalance = toWholeRupees(senderBankAccount.walletBalance);
+    const receiverOpeningBalance = toWholeRupees(receiverBankAccount.walletBalance);
 
     if (transferAmount > currentBalance) {
       throw new Error('Insufficient balance. Overdraft is not allowed for own account transfers');
@@ -1328,7 +1362,7 @@ const createOwnAccountTransfer = async (req, res) => {
     senderBankAccount.walletBalance = currentBalance - transferAmount;
     senderBankAccount.availableBalance = senderBankAccount.walletBalance;
     receiverBankAccount.walletBalance =
-      toWholeRupees(receiverBankAccount.walletBalance) + transferAmount;
+      receiverOpeningBalance + transferAmount;
     receiverBankAccount.availableBalance = receiverBankAccount.walletBalance;
     customer.totalTransfers = toWholeRupees(customer.totalTransfers) + 1;
 
@@ -1360,6 +1394,37 @@ const createOwnAccountTransfer = async (req, res) => {
       ],
       { session }
     );
+    const transactionId = transaction[0].transactionId;
+
+    await writeLedgerEntries(
+      [
+        {
+          transactionId,
+          accountNumber: senderBankAccount.accountNumber,
+          accountType: 'customer',
+          direction: 'debit',
+          amount: transferAmount,
+          balanceAfter: senderBankAccount.walletBalance,
+          description: `Own transfer to ${receiverBankAccount.accountType}`,
+          businessRefType: 'Transaction',
+          businessRefId: transactionId,
+          requestId: req.requestId,
+        },
+        {
+          transactionId,
+          accountNumber: receiverBankAccount.accountNumber,
+          accountType: 'customer',
+          direction: 'credit',
+          amount: transferAmount,
+          balanceAfter: receiverBankAccount.walletBalance,
+          description: `Own transfer from ${senderBankAccount.accountType}`,
+          businessRefType: 'Transaction',
+          businessRefId: transactionId,
+          requestId: req.requestId,
+        },
+      ],
+      { session }
+    );
 
     await writeSystemLog(
       {
@@ -1368,9 +1433,10 @@ const createOwnAccountTransfer = async (req, res) => {
         actor: customer._id,
         actorName: customer.name,
         entityType: 'Transaction',
-        entityId: transaction[0].transactionId,
+        entityId: transactionId,
         severity: 'success',
         metadata: {
+          requestId: req.requestId,
           amount: transferAmount,
           customerName: customer.name,
           fromAccountNumber: senderBankAccount.accountNumber,

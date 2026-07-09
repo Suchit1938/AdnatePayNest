@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, CheckCircle2, Clock } from "lucide-react";
 import api from "../../api/axios";
 import StatsCard from "../../components/dashboard/StatsCard";
@@ -10,7 +10,7 @@ import TablePagination from "../../components/ui/TablePagination";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
-import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../data/mockData";
+import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../utils/format";
 import { getCustomerAccounts } from "../../utils/overdraft";
 import {
   getCustomerTransactionTitle,

@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -21,32 +22,64 @@ const recurringDepositRoutes = require('./routes/recurringDepositRoutes');
 const depositApprovalRoutes = require('./routes/depositApprovalRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const { errorHandler, notFound } = require('./middleware/errorMiddleware');
+const { requestContext } = require('./middleware/requestContext');
 
 const app = express();
 
-const allowedOrigins = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'https://adnate-pay-nest.vercel.app',
+app.use(requestContext);
+
+const parseOrigins = (value) =>
+  String(value || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+const defaultDevelopmentOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
 ];
 
+const allowedOrigins = parseOrigins(process.env.CORS_ORIGINS);
+const effectiveAllowedOrigins =
+  allowedOrigins.length > 0
+    ? allowedOrigins
+    : process.env.NODE_ENV === 'production'
+      ? []
+      : defaultDevelopmentOrigins;
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    hsts: process.env.NODE_ENV === 'production',
+  })
+);
+
 app.use(cors({
-    origin: allowedOrigins,
-    credentials: true,
+  origin(origin, callback) {
+    if (!origin || effectiveAllowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    callback(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
 }));
 
-// Apply CSRF protection globally
-// Global rate limiter (optional) – can be refined per route
 const globalLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 100, // allow up to 100 requests per minute per IP
+  windowMs: Number(process.env.GLOBAL_RATE_LIMIT_WINDOW_MS || 60 * 1000),
+  max: Number(process.env.GLOBAL_RATE_LIMIT_MAX || 100),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests. Please slow down and try again.' },
 });
+
 app.use(globalLimiter);
 app.use(express.json({ limit: '12mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.get('/', (req, res) => {
-    res.send('API Running...');
+  res.send('API Running...');
 });
 
 app.use('/api/auth', authRoutes);

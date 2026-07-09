@@ -1,4 +1,4 @@
-import {
+﻿import {
   AlertTriangle,
   ArrowLeftRight,
   BadgeIndianRupee,
@@ -29,7 +29,7 @@ import { RechartsDonut } from "../../components/ui/RechartsReports";
 import SectionCard from "../../components/ui/SectionCard";
 import { useToast } from "../../components/ui/useToast";
 import { useAuth } from "../../context/useAuth";
-import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../data/mockData";
+import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../utils/format";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { getCustomerAccounts, getCustomerOverdraftSummary } from "../../utils/overdraft";
 import { getCustomerTransactionTitle, getTierTone } from "../../utils/ui";

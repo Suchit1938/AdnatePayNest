@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Bell,
   Eye,
   EyeOff,
   IdCard,
@@ -79,6 +80,14 @@ const Profile = () => {
         ifsc: "",
         phone: "",
         address: "",
+        notificationPreferences: {
+          inApp: true,
+          email: true,
+          transferAlerts: true,
+          loanAlerts: true,
+          depositAlerts: true,
+          securityAlerts: true,
+        },
       };
     }
 
@@ -95,6 +104,14 @@ const Profile = () => {
       ifsc: primaryAccount.ifsc || "",
       phone: profileUser.phone || "",
       address: profileUser.address || "",
+      notificationPreferences: {
+        inApp: profileUser.notificationPreferences?.inApp !== false,
+        email: profileUser.notificationPreferences?.email !== false,
+        transferAlerts: profileUser.notificationPreferences?.transferAlerts !== false,
+        loanAlerts: profileUser.notificationPreferences?.loanAlerts !== false,
+        depositAlerts: profileUser.notificationPreferences?.depositAlerts !== false,
+        securityAlerts: profileUser.notificationPreferences?.securityAlerts !== false,
+      },
     };
   }, [profileUser]);
   const profile = isEditing ? draftProfile || profileFromUser : profileFromUser;
@@ -106,6 +123,20 @@ const Profile = () => {
 
   const updatePasswordForm = (field, value) => {
     setPasswordForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const updateNotificationPreference = (field, checked) => {
+    setDraftProfile((current) => {
+      const source = current || profileFromUser;
+
+      return {
+        ...source,
+        notificationPreferences: {
+          ...(source.notificationPreferences || {}),
+          [field]: checked,
+        },
+      };
+    });
   };
 
   const togglePasswordVisibility = (field) => {
@@ -182,6 +213,7 @@ const Profile = () => {
         name: profile.name,
         phone: profile.phone,
         address: profile.address,
+        notificationPreferences: profile.notificationPreferences,
       });
 
       setProfileUser(data.user);
@@ -226,6 +258,14 @@ const Profile = () => {
         { key: "ifsc", label: "IFSC" },
       ],
     },
+  ];
+  const notificationOptions = [
+    { key: "inApp", label: "In-app alerts", helper: "Show alerts in the dashboard alert center." },
+    { key: "email", label: "Email alerts", helper: "Allow email delivery for important banking updates." },
+    { key: "transferAlerts", label: "Transfer alerts", helper: "Transfers, approvals, and rejection decisions." },
+    { key: "loanAlerts", label: "Loan alerts", helper: "Applications, documents, EMI, part-payment, and closure updates." },
+    { key: "depositAlerts", label: "Deposit alerts", helper: "FD/RD approvals, installments, maturity, payout, and renewal updates." },
+    { key: "securityAlerts", label: "Security alerts", helper: "Password, session, and sensitive profile updates." },
   ];
 
   return (
@@ -336,6 +376,47 @@ const Profile = () => {
               </button>
             )}
           </form>
+        </SectionCard>
+
+        <SectionCard
+          title="Notification Preferences"
+          subtitle="Choose which alert categories should appear for your account."
+          icon={Bell}
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {notificationOptions.map((option) => {
+              const checked = profile.notificationPreferences?.[option.key] !== false;
+
+              return (
+                <label
+                  key={option.key}
+                  className={`flex items-start gap-3 rounded-xl border p-4 transition ${
+                    checked
+                      ? "border-blue-100 bg-blue-50/60"
+                      : "border-bank-card-border bg-white"
+                  } ${!isEditing ? "opacity-80" : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!isEditing}
+                    onChange={(event) =>
+                      updateNotificationPreference(option.key, event.target.checked)
+                    }
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-bank-accent"
+                  />
+                  <span>
+                    <span className="block text-sm font-black text-slate-950">
+                      {option.label}
+                    </span>
+                    <span className="mt-1 block text-sm font-semibold leading-5 text-slate-500">
+                      {option.helper}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
         </SectionCard>
 
         <SectionCard

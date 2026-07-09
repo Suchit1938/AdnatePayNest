@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   BadgeIndianRupee,
   Edit3,
@@ -15,7 +15,7 @@ import { useToast } from "../../components/ui/useToast";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import api from "../../api/axios";
-import { formatCurrency } from "../../data/mockData";
+import { formatCurrency } from "../../utils/format";
 import { getTierTone } from "../../utils/ui";
 
 const defaultTierForm = {
@@ -218,7 +218,7 @@ const AccountTypeRulesEditor = ({ form, errors, onChange }) => {
             </div>
             <label className="mt-4 block">
               <span className="text-xs font-bold uppercase text-slate-500">
-                OD Limit (₹)<RequiredMark />
+                OD Limit (Rs.)<RequiredMark />
               </span>
               <input
                 type="number"
@@ -235,7 +235,7 @@ const AccountTypeRulesEditor = ({ form, errors, onChange }) => {
             </label>
             <label className="mt-4 block">
               <span className="text-xs font-bold uppercase text-slate-500">
-                Minimum Opening Balance (₹)<RequiredMark />
+                Minimum Opening Balance (Rs.)<RequiredMark />
               </span>
               <input
                 type="number"
@@ -525,19 +525,19 @@ function Classifications() {
 
               <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-lg bg-white/70 p-3">
-                  <p className="font-semibold">Per Transfer Limit (₹)</p>
+                  <p className="font-semibold">Per Transfer Limit (Rs.)</p>
                   <p className="mt-1">{formatCurrency(tier.perTxnLimit)}</p>
                 </div>
                 <div className="rounded-lg bg-white/70 p-3">
-                  <p className="font-semibold">Penalty (₹)</p>
+                  <p className="font-semibold">Penalty (Rs.)</p>
                   <p className="mt-1">{formatCurrency(tier.penaltyAmount)}</p>
                 </div>
                 <div className="rounded-lg bg-white/70 p-3">
-                  <p className="font-semibold">Daily Limit (₹)</p>
+                  <p className="font-semibold">Daily Limit (Rs.)</p>
                   <p className="mt-1">{formatCurrency(tier.dailyLimit)}</p>
                 </div>
                 <div className="rounded-lg bg-white/70 p-3">
-                  <p className="font-semibold">Monthly Limit (₹)</p>
+                  <p className="font-semibold">Monthly Limit (Rs.)</p>
                   <p className="mt-1">{formatCurrency(tier.monthlyLimit)}</p>
                 </div>
                 <div className="rounded-lg bg-white/70 p-3">
@@ -626,7 +626,7 @@ function Classifications() {
                     <p className="mt-1 font-bold">{formatCurrency(tier.dailyLimit)}</p>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-3">
-                    <p className="text-xs font-bold uppercase text-slate-500">Penalty (₹)</p>
+                    <p className="text-xs font-bold uppercase text-slate-500">Penalty (Rs.)</p>
                     <p className="mt-1 font-bold">{formatCurrency(tier.penaltyAmount)}</p>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-3">
@@ -685,7 +685,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Per Transfer Limit (₹)<RequiredMark />
+                  Per Transfer Limit (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -702,7 +702,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Daily Limit (₹)<RequiredMark />
+                  Daily Limit (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -719,7 +719,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Monthly Limit (₹)<RequiredMark />
+                  Monthly Limit (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -736,7 +736,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Penalty Amount (₹)<RequiredMark />
+                  Penalty Amount (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -874,7 +874,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Per Transfer Limit (₹)<RequiredMark />
+                  Per Transfer Limit (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -891,7 +891,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Daily Limit (₹)<RequiredMark />
+                  Daily Limit (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -908,7 +908,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Monthly Limit (₹)<RequiredMark />
+                  Monthly Limit (Rs.)<RequiredMark />
                 </span>
                 <input
                   required
@@ -925,7 +925,7 @@ function Classifications() {
 
               <label className="block">
                 <span className="text-sm font-semibold text-slate-600">
-                  Penalty Amount (₹)<RequiredMark />
+                  Penalty Amount (Rs.)<RequiredMark />
                 </span>
                 <input
                   required

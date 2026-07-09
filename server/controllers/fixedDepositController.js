@@ -15,6 +15,16 @@ const { writeSystemLog } = require('../utils/systemLog');
 
 const toNumber = (value) => Number(value || 0);
 
+const parsePositiveWholeAmount = (value) => {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount)) {
+    return null;
+  }
+
+  return amount;
+};
+
 const DEFAULT_DEPOSIT_RATE_CARDS = [
   {
     productType: 'fd',
@@ -222,6 +232,7 @@ const serializeFixedDeposit = (fd) => ({
   startDate: fd.startDate,
   maturityDate: fd.maturityDate,
   payoutType: fd.payoutType,
+  maturityInstruction: fd.maturityInstruction || 'credit_to_account',
   maturityAmount: fd.maturityAmount,
   interestEarned: fd.interestEarned,
   nomineeName: fd.nomineeName,
@@ -307,18 +318,23 @@ const createFixedDeposit = async (req, res) => {
   );
   const effectiveInterestRate = matchingRate?.annualInterestRate ?? toNumber(interestRate);
   const minimumDepositAmount = Math.max(0, Math.round(toNumber(matchingRate?.minAmount ?? 1000)));
+  const validatedDepositAmount = parsePositiveWholeAmount(depositAmount);
 
   if (effectiveInterestRate <= 0) {
     return res.status(400).json({ message: 'Interest rate must be configured for this tenure' });
   }
 
-  if (toNumber(depositAmount) < minimumDepositAmount) {
+  if (validatedDepositAmount === null) {
+    return res.status(400).json({ message: 'FD amount must be a positive whole rupee amount' });
+  }
+
+  if (validatedDepositAmount < minimumDepositAmount) {
     return res.status(400).json({ message: `Minimum FD amount is ${minimumDepositAmount}` });
   }
 
   const openingDate = startDate ? new Date(startDate) : new Date();
   const calculation = calculateFixedDeposit({
-    depositAmount,
+    depositAmount: validatedDepositAmount,
     interestRate: effectiveInterestRate,
     tenureMonths: numericTenureMonths,
     startDate: openingDate,
@@ -331,7 +347,7 @@ const createFixedDeposit = async (req, res) => {
 
     await session.withTransaction(async () => {
       const paymentAccount = await findCustomerPaymentAccount(customer, linkedAccountNumber, session);
-      const roundedDepositAmount = Math.round(toNumber(depositAmount));
+      const roundedDepositAmount = validatedDepositAmount;
 
       if (!paymentAccount) throw new Error('Linked account not found');
       if (toWholeRupees(paymentAccount.walletBalance) < roundedDepositAmount) {
@@ -687,6 +703,45 @@ const requestMaturityPayout = async (req, res) => {
   }
 };
 
+const updateMaturityInstruction = async (req, res) => {
+  const allowedInstructions = ['credit_to_account', 'renew_principal_interest', 'manual_review'];
+  const maturityInstruction = String(req.body.maturityInstruction || '').trim();
+
+  if (!allowedInstructions.includes(maturityInstruction)) {
+    return res.status(400).json({ message: 'Select a valid maturity instruction' });
+  }
+
+  const fixedDeposit = await FixedDeposit.findOne({
+    _id: req.params.id,
+    customer: req.user._id,
+  });
+
+  if (!fixedDeposit) {
+    return res.status(404).json({ message: 'Fixed deposit not found' });
+  }
+
+  if (!['active', 'matured'].includes(fixedDeposit.status)) {
+    return res.status(400).json({ message: 'Maturity instruction can be updated only for active or matured FDs' });
+  }
+
+  fixedDeposit.maturityInstruction = maturityInstruction;
+  await fixedDeposit.save();
+
+  await logFdEvent(
+    fixedDeposit,
+    req.user,
+    'fd.maturity_instruction.updated.customer',
+    `Maturity instruction updated for FD ${fixedDeposit.fdNumber}.`,
+    'info',
+    { maturityInstruction }
+  );
+
+  res.json({
+    message: 'FD maturity instruction updated.',
+    fixedDeposit: serializeFixedDeposit(fixedDeposit),
+  });
+};
+
 const renewFixedDeposit = async (req, res) => {
   const originalFd = await FixedDeposit.findOne({
     _id: req.params.id,
@@ -796,6 +851,7 @@ module.exports = {
   renewFixedDeposit,
   requestMaturityPayout,
   requestPrematureWithdrawal,
+  updateMaturityInstruction,
   updateDepositRates,
   updateFixedDepositStatus,
 };

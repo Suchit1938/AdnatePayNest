@@ -325,6 +325,419 @@ const formatDateTime = (value) => {
   return date.toLocaleString();
 };
 
+const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
+  if (!loan) return null;
+
+  const sanction = loan.sanctionLetter || {};
+  const agreement = loan.loanAgreement || {};
+  const repaymentSchedule = loan.repaymentScheduleDocument || {};
+  const documentCount = loan.documents?.length || 0;
+  const scoreTone = getLoanScoreTone(loan.eligibilityScore);
+  const componentScores = loan.eligibilityDetails?.componentScores || {};
+  const scoreWeights = loan.eligibilityDetails?.scoreWeights || defaultLoanScoreWeights;
+  const outstandingExposure = getLoanOutstandingExposure(loan);
+  const nextOpenEmi = getLoanNextOpenEmi(loan);
+  const delinquentRows = getLoanDelinquentRows(loan);
+  const readyDocumentCount = [
+    sanction.fileUrl,
+    agreement.fileUrl,
+    repaymentSchedule.fileUrl,
+  ].filter(Boolean).length;
+  const summaryCards = [
+    {
+      label: "Sanctioned Amount",
+      value: formatCurrency(loan.amount),
+      helper: `${loan.tenureMonths || 0} months / ${loan.annualInterestRate || 0}% p.a.`,
+      tone: "border-blue-100 bg-blue-50 text-blue-700",
+    },
+    {
+      label: "Outstanding Exposure",
+      value: formatCurrency(outstandingExposure),
+      helper: `${loan.remainingTenureMonths ?? 0} EMI(s) remaining`,
+      tone: "border-amber-100 bg-amber-50 text-amber-700",
+    },
+    {
+      label: "Next EMI",
+      value: nextOpenEmi?.dueDate ? new Date(nextOpenEmi.dueDate).toLocaleDateString() : "Not set",
+      helper: nextOpenEmi?.emiAmount ? formatCurrency(nextOpenEmi.emiAmount) : "No open EMI row",
+      tone: "border-emerald-100 bg-emerald-50 text-emerald-700",
+    },
+    {
+      label: "Eligibility Score",
+      value: `${loan.eligibilityScore || 0}/100`,
+      helper: loan.eligibilityRecommendation || getScoreReason(loan),
+      tone: `${scoreTone.bg} ${scoreTone.text} ${scoreTone.ring} ring-1`,
+    },
+  ];
+  const loanDetailRows = [
+    ["Loan Type", loan.loanTypeLabel],
+    ["EMI", formatCurrency(loan.emiAmount)],
+    ["Total Repayment", formatCurrency(loan.totalRepayment)],
+    ["Outstanding Principal", formatCurrency(loan.outstandingPrincipal ?? 0)],
+    ["Disbursement Account", loan.disbursementAccountNumber ? maskAccountNumber(loan.disbursementAccountNumber) : "Not set"],
+    ["Customer Classification", formatStatusLabel(loan.customerClassification || "not recorded")],
+  ];
+  const lifecycleRows = [
+    ["Reviewed By", loan.reviewedBy || "Not recorded"],
+    ["Reviewed", formatDateTime(loan.reviewedAt)],
+    ["Disbursed", loan.disbursedAt ? formatDateTime(loan.disbursedAt) : "Not disbursed"],
+    ["Closed", loan.closedAt ? formatDateTime(loan.closedAt) : "Not closed"],
+    ["Documents Ready", `${readyDocumentCount}/3 generated`],
+    ["Overdue EMI Items", delinquentRows.length],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        className="absolute inset-0 cursor-default"
+        aria-label="Close loan details"
+        onClick={onClose}
+      />
+      <aside className="relative flex max-h-[calc(100vh-1.5rem)] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl sm:max-h-[calc(100vh-2.5rem)]">
+        <div className="border-b border-bank-card-border bg-white px-5 py-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 border-l-4 border-bank-accent pl-4">
+              <p className="text-xs font-black uppercase tracking-[0.14em] text-bank-eyebrow">
+                Loan Portfolio Detail
+              </p>
+              <h2 className="mt-2 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
+                {loan.customerName || "Customer"}
+              </h2>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
+                  {loan.customerCode || "Customer ID pending"}
+                </span>
+                <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
+                  {loan.id}
+                </span>
+                <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
+                  {loan.loanTypeLabel || "Loan"}
+                </span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${loanStatusStyles[loan.status] || loanStatusStyles.submitted}`}>
+                  {formatStatusLabel(loan.status)}
+                </span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone.bg} ${scoreTone.text} ring-1 ${scoreTone.ring}`}>
+                  {scoreTone.label} score
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-secondary shrink-0 justify-center px-4 py-2"
+            >
+              <X size={17} />
+              Close
+            </button>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {summaryCards.map((card) => (
+              <div key={card.label} className={`rounded-xl border p-4 ${card.tone}`}>
+                <p className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">{card.label}</p>
+                <p className="mt-2 break-words text-xl font-black leading-tight text-slate-950">{card.value}</p>
+                <p className="mt-1 line-clamp-2 text-xs font-semibold leading-5 text-slate-500">{card.helper}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr_0.85fr]">
+            <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  <BadgeIndianRupee size={20} />
+                </span>
+                <div>
+                  <p className="font-black text-slate-950">Loan Details</p>
+                  <p className="text-xs font-semibold text-slate-500">Terms, account, and repayment shape.</p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {loanDetailRows.map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
+                    <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
+                    <p className="mt-1 break-words text-sm font-bold text-slate-950">{value || "Not set"}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <CalendarClock size={20} />
+                </span>
+                <div>
+                  <p className="font-black text-slate-950">Lifecycle</p>
+                  <p className="text-xs font-semibold text-slate-500">Review, disbursal, and document state.</p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {lifecycleRows.map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
+                    <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
+                    <p className="mt-1 break-words text-sm font-bold text-slate-950">{value}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${scoreTone.bg} ${scoreTone.text}`}>
+                  <Gauge size={20} />
+                </span>
+                <div>
+                  <p className="font-black text-slate-950">Eligibility Score</p>
+                  <p className="text-xs font-semibold text-slate-500">Manager review signal.</p>
+                </div>
+              </div>
+              <div className="mt-5">
+                <div className="flex items-end justify-between gap-3">
+                  <p className={`text-4xl font-black ${scoreTone.text}`}>{loan.eligibilityScore || 0}/100</p>
+                  <p className="rounded-full bg-slate-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
+                    FOIR {loan.eligibilityDetails?.foir ?? "N/A"}%
+                  </p>
+                </div>
+                <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full ${scoreTone.bar}`}
+                    style={{ width: `${Math.max(4, Math.min(100, Number(loan.eligibilityScore || 0)))}%` }}
+                  />
+                </div>
+                <p className="mt-4 text-sm font-semibold leading-6 text-slate-600">{getScoreReason(loan)}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-black text-slate-950">Score Breakdown</p>
+                <p className="mt-1 text-sm font-semibold text-slate-500">Each score shows earned points against the active policy weight.</p>
+              </div>
+              <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600">
+                {Object.keys(componentScores).length} factors
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {Object.entries(componentScores).map(([key, value]) => {
+                const maxScore = Number(scoreWeights[key] || defaultLoanScoreWeights[key] || 0);
+                const percent = maxScore > 0 ? Math.round((Number(value || 0) / maxScore) * 100) : 0;
+
+                return (
+                  <div key={key} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-slate-950">{loanScoreLabels[key] || formatDetailLabel(key)}</p>
+                        <p className="mt-1 text-xs font-semibold text-slate-500">{loanScoreExplanations[key]}</p>
+                      </div>
+                      <p className="shrink-0 rounded-full bg-white px-2.5 py-1 text-sm font-black text-slate-950">{value}/{maxScore}</p>
+                    </div>
+                    <div className="mt-4 flex items-center gap-3">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-white">
+                        <div className="h-full rounded-full bg-bank-accent" style={{ width: `${clampPercent(percent)}%` }} />
+                      </div>
+                      <span className="text-xs font-black text-slate-500">{clampPercent(percent)}%</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {(loan.purpose || loan.rejectionReason || loan.managerNote) && (
+            <div className="mt-5 rounded-xl border border-bank-card-border bg-white p-4">
+              <p className="font-bold text-slate-950">Notes</p>
+              {loan.purpose && (
+                <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
+                  Purpose: {loan.purpose}
+                </p>
+              )}
+              {(loan.rejectionReason || loan.managerNote) && (
+                <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
+                  Manager note: {loan.rejectionReason || loan.managerNote}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
+            {[
+              ["Sanction Letter", sanction, "View Sanction PDF"],
+              ["Loan Agreement", agreement, "View Agreement PDF"],
+              ["Repayment Schedule", repaymentSchedule, "View Schedule PDF"],
+            ].map(([title, item, actionLabel]) => (
+              <div key={title} className="rounded-xl border border-bank-card-border bg-white p-4">
+                <p className="font-bold text-slate-950">{title}</p>
+                <div className="mt-3 space-y-2 text-sm">
+                  <p><span className="font-bold text-slate-500">Status:</span> {formatStatusLabel(item.status || "pending")}</p>
+                  <p><span className="font-bold text-slate-500">Generated:</span> {item.generatedAt ? formatDateTime(item.generatedAt) : "Not generated"}</p>
+                  <p><span className="font-bold text-slate-500">Available:</span> {item.fileUrl ? "Yes" : "No"}</p>
+                </div>
+                {item.fileUrl && (
+                  <a
+                    href={getUploadUrl(item.fileUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary mt-4 justify-center px-4 py-2 text-sm"
+                  >
+                    <FileText size={16} />
+                    {actionLabel}
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="rounded-xl border border-bank-card-border bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-bold text-slate-950">Submitted Documents</p>
+                <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600">
+                  {documentCount} file(s)
+                </span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {documentCount === 0 ? (
+                  <p className="text-sm font-semibold text-slate-500">No documents were attached.</p>
+                ) : (
+                  loan.documents.map((document) => (
+                    <div
+                      key={document.id}
+                      className="flex flex-col gap-2 rounded-lg bg-bank-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-bold text-slate-950">
+                          {document.documentType}
+                        </p>
+                        <p className="break-words text-xs font-semibold text-slate-500">
+                          {document.fileName} / {formatStatusLabel(document.reviewStatus || "pending")}
+                        </p>
+                      </div>
+                      <a
+                        href={document.fileUrl ? getUploadUrl(document.fileUrl) : document.dataUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-secondary justify-center px-3 py-2 text-xs"
+                      >
+                        View
+                      </a>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-bank-card-border bg-white p-4">
+              <p className="font-bold text-slate-950">Repayment History</p>
+              <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-100">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="table-head">
+                    <tr>
+                      <th className="px-3 py-2">Date</th>
+                      <th className="px-3 py-2">Type</th>
+                      <th className="px-3 py-2">Principal</th>
+                      <th className="px-3 py-2">Charge</th>
+                      <th className="px-3 py-2">Impact</th>
+                      <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2">Receipt</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(loan.repaymentHistory || []).length === 0 ? (
+                      <tr className="table-row">
+                        <td colSpan={7} className="px-3 py-3 text-sm font-semibold text-slate-500">
+                          No repayment activity yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      loan.repaymentHistory.map((entry, index) => (
+                        <tr key={`${entry.transactionId || entry.paymentType}-${index}`} className="table-row">
+                          <td className="px-3 py-2">{entry.paidAt ? formatDateTime(entry.paidAt) : "Not set"}</td>
+                          <td className="px-3 py-2 font-bold">{formatStatusLabel(entry.paymentType)}</td>
+                          <td className="px-3 py-2">{formatCurrency(entry.amount)}</td>
+                          <td className="px-3 py-2">{formatCurrency(entry.partPaymentCharge || 0)}</td>
+                          <td className="px-3 py-2">
+                            {entry.repaymentImpact === "reduce_tenure"
+                              ? `${entry.previousRemainingTenure} to ${entry.revisedRemainingTenure} EMIs`
+                              : entry.repaymentImpact === "reduce_emi"
+                                ? `${formatCurrency(entry.previousEmiAmount)} to ${formatCurrency(entry.revisedEmiAmount)}`
+                                : "-"}
+                          </td>
+                          <td className="px-3 py-2">{formatStatusLabel(entry.status)}</td>
+                          <td className="px-3 py-2">
+                            {entry.receiptFileUrl ? (
+                              <a
+                                href={getUploadUrl(entry.receiptFileUrl)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn-secondary justify-center px-3 py-2 text-xs"
+                              >
+                                <FileText size={14} />
+                                View
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-xl border border-bank-card-border bg-white p-4">
+            <p className="font-bold text-slate-950">Amortization Schedule</p>
+            <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-slate-100">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="table-head">
+                  <tr>
+                    <th className="px-3 py-2">EMI No.</th>
+                    <th className="px-3 py-2">Due Date</th>
+                    <th className="px-3 py-2">Amount</th>
+                    <th className="px-3 py-2">Principal</th>
+                    <th className="px-3 py-2">Interest</th>
+                    <th className="px-3 py-2">Penalty</th>
+                    <th className="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(loan.amortizationSchedule || []).length === 0 ? (
+                    <tr className="table-row">
+                      <td colSpan={7} className="px-3 py-3 text-sm font-semibold text-slate-500">
+                        No amortization schedule available.
+                      </td>
+                    </tr>
+                  ) : (
+                    loan.amortizationSchedule.map((row) => (
+                      <tr key={row.emiNumber} className="table-row">
+                        <td className="px-3 py-2 font-bold">{row.emiNumber}</td>
+                        <td className="px-3 py-2">{row.dueDate ? new Date(row.dueDate).toLocaleDateString() : "Not set"}</td>
+                        <td className="px-3 py-2">{formatCurrency(row.emiAmount)}</td>
+                        <td className="px-3 py-2">{formatCurrency(row.principalComponent)}</td>
+                        <td className="px-3 py-2">{formatCurrency(row.interestComponent)}</td>
+                        <td className="px-3 py-2">{formatCurrency(row.penaltyAmount || 0)}</td>
+                        <td className="px-3 py-2">{formatStatusLabel(row.status)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+};
+
 function ManagerDashboard() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -343,6 +756,8 @@ function ManagerDashboard() {
   const [expandedLoanId, setExpandedLoanId] = useState("");
   const [loanMessage, setLoanMessage] = useState("");
   const [loanError, setLoanError] = useState("");
+  const [processingLoanApprovalId, setProcessingLoanApprovalId] = useState("");
+  const [processingDepositApprovalId, setProcessingDepositApprovalId] = useState("");
   const [disbursingLoanId, setDisbursingLoanId] = useState("");
   const disbursingLoanRef = useRef(false);
   const [isEditingPhone, setIsEditingPhone] = useState(false);
@@ -1033,6 +1448,9 @@ function ManagerDashboard() {
   const loanReviewPagination = usePaginatedRows(pendingLoanReviews);
   const approvedLoanPagination = usePaginatedRows(approvedLoans);
   const loanPortfolioPagination = usePaginatedRows(loanPortfolioRows);
+  const selectedPortfolioLoan = expandedPortfolioLoanId
+    ? loans.find((loan) => loan.id === expandedPortfolioLoanId)
+    : null;
   const activeSection = section === "loan" ? "loans" : section;
   const pageTitle = {
     dashboard: "Manager Dashboard",
@@ -1062,6 +1480,20 @@ function ManagerDashboard() {
     notifications: "Review manager alerts, operational messages, and action items.",
     profile: "Manage your manager account details and session controls.",
   }[activeSection] ?? "Monitor approvals, overdraft activity, customer activity, and alerts.";
+
+  useEffect(() => {
+    if (!selectedPortfolioLoan) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setExpandedPortfolioLoanId("");
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedPortfolioLoan]);
 
   const updateApproval = async (id, status, rejectionReason = "") => {
     setApprovalMessage("");
@@ -1143,6 +1575,8 @@ function ManagerDashboard() {
   const submitLoanReview = async (loanId, action, note = "") => {
     setLoanMessage("");
     setLoanError("");
+    const isApprovalAction = action === "approve";
+    if (isApprovalAction) setProcessingLoanApprovalId(loanId);
 
     try {
       const { data } = await api.patch(`/loans/${loanId}/review`, {
@@ -1161,12 +1595,16 @@ function ManagerDashboard() {
       const errorMessage = error.response?.data?.message || "Unable to update loan review.";
       setLoanError(errorMessage);
       toast.error(errorMessage);
+    } finally {
+      if (isApprovalAction) setProcessingLoanApprovalId("");
     }
   };
 
   const updateDepositApproval = async (request, status) => {
     setApprovalMessage("");
     setApprovalError("");
+    const isApprovalAction = status === "approved";
+    if (isApprovalAction) setProcessingDepositApprovalId(request.id);
 
     try {
       const { data } = await api.patch(`/deposit-approvals/${request.id}`, {
@@ -1183,6 +1621,8 @@ function ManagerDashboard() {
       const message = error.response?.data?.message || "Unable to update deposit request.";
       setApprovalError(message);
       toast.error(message);
+    } finally {
+      if (isApprovalAction) setProcessingDepositApprovalId("");
     }
   };
 
@@ -1609,6 +2049,7 @@ function ManagerDashboard() {
                 : `${productLabel} premature withdrawal needs manager approval before closing the deposit and crediting payout.`;
               const isExpanded = expandedDepositApprovalId === request.id;
               const hasReviewed = reviewedDepositApprovalIds.includes(request.id);
+              const isProcessingApproval = processingDepositApprovalId === request.id;
               const scoreDetails = request.eligibilityDetails || {};
               const componentScores = scoreDetails.componentScores || {};
               const scoreWeights = scoreDetails.scoreWeights || {};
@@ -1680,16 +2121,18 @@ function ManagerDashboard() {
                             <button
                               type="button"
                               onClick={() => updateDepositApproval(request, "approved")}
-                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-100"
+                              disabled={isProcessingApproval}
+                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
                               aria-label={`Approve ${request.id}`}
                             >
                               <Check size={16} />
-                              Approve
+                              {isProcessingApproval ? "Processing...." : "Approve"}
                             </button>
                             <button
                               type="button"
                               onClick={() => updateDepositApproval(request, "rejected")}
-                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-100"
+                              disabled={isProcessingApproval}
+                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                               aria-label={`Reject ${request.id}`}
                             >
                               <X size={16} />
@@ -3217,6 +3660,7 @@ function ManagerDashboard() {
               const allLoanDocumentsVerified =
                 hasLoanDocuments &&
                 loanDocuments.every((document) => document.reviewStatus === "verified");
+              const isProcessingApproval = processingLoanApprovalId === loan.id;
               const approvalBlockedReason = !hasLoanDocuments
                 ? "At least one verified document is required before approval."
                 : !allLoanDocumentsVerified
@@ -3557,24 +4001,26 @@ function ManagerDashboard() {
                       <button
                         type="button"
                         onClick={() => submitLoanReview(loan.id, "approve")}
-                        disabled={Boolean(approvalBlockedReason)}
+                        disabled={Boolean(approvalBlockedReason) || isProcessingApproval}
                         title={approvalBlockedReason || "Approve loan"}
                         className="btn-primary justify-center bg-emerald-600 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Check size={16} />
-                        Approve
+                        {isProcessingApproval ? "Processing...." : "Approve"}
                       </button>
                       <button
                         type="button"
                         onClick={() => openLoanNote(loan, "request_info")}
-                        className="btn-secondary justify-center"
+                        disabled={isProcessingApproval}
+                        className="btn-secondary justify-center disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Request Info
                       </button>
                       <button
                         type="button"
                         onClick={() => openLoanNote(loan, "reject")}
-                        className="btn-danger-soft justify-center"
+                        disabled={isProcessingApproval}
+                        className="btn-danger-soft justify-center disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <X size={16} />
                         Reject
@@ -3906,7 +4352,7 @@ function ManagerDashboard() {
           <div className="space-y-3">
             {loanPortfolioPagination.pageRows.map((portfolioRow) => {
               const { loan } = portfolioRow;
-              const isExpanded = expandedPortfolioLoanId === loan.id;
+              const isExpanded = false;
               const sanction = loan.sanctionLetter || {};
               const agreement = loan.loanAgreement || {};
               const repaymentSchedule = loan.repaymentScheduleDocument || {};
@@ -3979,10 +4425,10 @@ function ManagerDashboard() {
 
                     <button
                       type="button"
-                      onClick={() => setExpandedPortfolioLoanId(isExpanded ? "" : loan.id)}
+                      onClick={() => setExpandedPortfolioLoanId(loan.id)}
                       className="btn-secondary justify-center whitespace-nowrap px-4 py-2"
                     >
-                      {isExpanded ? "Hide Details" : "View Details"}
+                      View Details
                     </button>
                   </div>
 
@@ -4664,6 +5110,11 @@ function ManagerDashboard() {
         </PageHeader>
 
         {contentBySection[activeSection] ?? contentBySection.dashboard}
+
+        <PortfolioLoanDetailsDrawer
+          loan={selectedPortfolioLoan}
+          onClose={() => setExpandedPortfolioLoanId("")}
+        />
 
         {tierEditReview && tierEditForm && (
           <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4 sm:items-center">

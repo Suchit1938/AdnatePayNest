@@ -1,7 +1,7 @@
 export const BANK_NAME = "Adnate Bank";
 
 export const formatCurrency = (amount) =>
-  `₹ ${Number(amount || 0).toLocaleString("en-IN")}`;
+  `Rs. ${Number(amount || 0).toLocaleString("en-IN")}`;
 
 export const formatCompactCurrency = (value) => {
   const num = Number(value || 0);
@@ -11,7 +11,8 @@ export const formatCompactCurrency = (value) => {
     maximumFractionDigits: 0,
     notation: num >= 100000 ? "compact" : "standard",
   }).format(num);
-  return formatted.replace(/INR|Rs\./g, "₹").trim();
+
+  return formatted.replace(/INR|Rs\./g, "Rs.").trim();
 };
 
 export const maskAccountNumber = (accountNumber) => {

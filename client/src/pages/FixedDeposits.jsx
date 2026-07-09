@@ -44,6 +44,24 @@ const fdTenureOptions = [
   { label: "5 Years", value: "60" },
 ];
 
+const maturityInstructionOptions = [
+  {
+    value: "credit_to_account",
+    label: "Credit maturity amount to account",
+    helper: "Example: if your FD matures at Rs. 1,07,000, the bank credits Rs. 1,07,000 to your linked account.",
+  },
+  {
+    value: "renew_principal_interest",
+    label: "Renew FD with principal + interest",
+    helper: "Example: if your FD matures at Rs. 1,07,000, the bank creates a new FD for Rs. 1,07,000.",
+  },
+  {
+    value: "manual_review",
+    label: "Ask me at maturity",
+    helper: "Example: when the FD matures, you decide whether to credit the money or renew it.",
+  },
+];
+
 const PREMATURE_WITHDRAWAL_PENALTY_RATE = 0.01;
 
 const depositRateTemplates = [
@@ -139,6 +157,28 @@ const PreviewMetric = ({ label, value, tone = "default" }) => {
 
 const RequiredMark = () => <span className="ml-1 text-sm font-black text-red-600">*</span>;
 
+const getMaturityInstructionHelper = (value) =>
+  maturityInstructionOptions.find((option) => option.value === value)?.helper ||
+  maturityInstructionOptions[0].helper;
+
+const getAmountValidationMessage = (value, label) => {
+  const amount = Number(value);
+
+  if (String(value).trim() === "" || !Number.isFinite(amount)) {
+    return `Enter a valid ${label}.`;
+  }
+
+  if (amount <= 0) {
+    return `${label} must be greater than zero.`;
+  }
+
+  if (!Number.isInteger(amount)) {
+    return `${label} must be a whole rupee amount.`;
+  }
+
+  return "";
+};
+
 const getHeldPeriodFdRate = (rateCards, heldMonths) =>
   normalizeAllowedRateCards(rateCards)
     .filter((rule) => rule.productType === "fd" && heldMonths >= Number(rule.minTenureMonths || 0))
@@ -226,6 +266,16 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
     [rateCards, form.tenureMonths]
   );
   const minimumFdAmount = Number(applicableFdRate?.minAmount || 1000);
+  const fdAmountError = useMemo(() => {
+    const amountError = getAmountValidationMessage(form.depositAmount, "FD amount");
+
+    if (amountError) return amountError;
+    if (Number(form.depositAmount) < minimumFdAmount) {
+      return `Minimum FD amount is Rs. ${minimumFdAmount.toLocaleString("en-IN")}.`;
+    }
+
+    return "";
+  }, [form.depositAmount, minimumFdAmount]);
   const formWithRate = useMemo(
     () => ({
       ...form,
@@ -279,8 +329,8 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
   };
 
   const calculateFixedDepositPreview = () => {
-    if (Number(form.depositAmount || 0) < minimumFdAmount) {
-      toast.warning(`Minimum FD amount is Rs. ${minimumFdAmount.toLocaleString("en-IN")}.`);
+    if (fdAmountError) {
+      toast.warning(fdAmountError);
       return;
     }
 
@@ -291,8 +341,8 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
   const createFixedDeposit = async (event) => {
     event.preventDefault();
 
-    if (Number(form.depositAmount || 0) < minimumFdAmount) {
-      toast.warning(`Minimum FD amount is Rs. ${minimumFdAmount.toLocaleString("en-IN")}.`);
+    if (fdAmountError) {
+      toast.warning(fdAmountError);
       return;
     }
 
@@ -351,6 +401,21 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Unable to update FD.");
+    } finally {
+      setUpdatingId("");
+    }
+  };
+
+  const updateMaturityInstruction = async (fd, maturityInstruction) => {
+    setUpdatingId(`${fd.id}:maturity-instruction`);
+    try {
+      await api.patch(`/fixed-deposits/${fd.id}/maturity-instruction`, {
+        maturityInstruction,
+      });
+      toast.success("FD maturity instruction updated.");
+      await loadFixedDeposits();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to update maturity instruction.");
     } finally {
       setUpdatingId("");
     }
@@ -463,10 +528,13 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
                 <input
                   type="number"
                   min={minimumFdAmount}
+                  step="1"
                   value={form.depositAmount}
                   onChange={(event) => updateForm("depositAmount", event.target.value)}
-                  className="input-field"
+                  className={`input-field ${fdAmountError ? "border-red-300 bg-red-50/50 focus:border-red-400 focus:ring-red-100" : ""}`}
+                  aria-invalid={Boolean(fdAmountError)}
                 />
+                {fdAmountError && <p className="mt-2 text-xs font-semibold text-red-600">{fdAmountError}</p>}
               </label>
               <div className="rounded-lg border border-bank-card-border bg-bank-surface px-4 py-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-bank-eyebrow">Interest Rate</p>
@@ -601,6 +669,7 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
                 <button
                   type="button"
                   onClick={calculateFixedDepositPreview}
+                  disabled={Boolean(fdAmountError)}
                   className="btn-secondary justify-center"
                 >
                   <Calculator size={18} />
@@ -609,7 +678,7 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !calculatedPreview || Boolean(pendingCreateRequest)}
+                  disabled={isSubmitting || !calculatedPreview || Boolean(pendingCreateRequest) || Boolean(fdAmountError)}
                   className="btn-primary justify-center"
                   title={pendingCreateRequest ? "An FD creation request is already pending manager approval." : "Create FD"}
                 >
@@ -623,9 +692,19 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
 
           <SectionCard
             title={adminMode ? "FD Register" : "FD Portfolio"}
-            subtitle="Review FD numbers, maturity dates, total maturity value, and current status."
+            subtitle={
+              adminMode
+                ? "Review FD numbers, maturity dates, total maturity value, and current status."
+                : "Review FD numbers, maturity dates, total maturity value, and what should happen when each FD matures."
+            }
             icon={Landmark}
           >
+            {!adminMode && (
+              <div className="mb-4 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-900">
+                Maturity instruction means what the bank should do when the FD reaches its maturity date.
+                Example: if your FD matures at Rs. 1,07,000, choose whether that amount should be credited to your linked account, renewed as a new FD, or reviewed by you at maturity.
+              </div>
+            )}
             <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px]">
               <label className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
@@ -659,6 +738,7 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
                     <th className="px-4 py-3">Rate (% p.a.)</th>
                     <th className="px-4 py-3">Maturity</th>
                     <th className="px-4 py-3">Status</th>
+                    {!adminMode && <th className="px-4 py-3">Maturity Instruction</th>}
                     <th className="px-4 py-3">Action</th>
                   </tr>
                 </thead>
@@ -695,6 +775,30 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
                           {statusLabel(fd.status)}
                         </span>
                       </td>
+                      {!adminMode && (
+                        <td className="px-4 py-3">
+                          <select
+                            value={fd.maturityInstruction || "credit_to_account"}
+                            disabled={
+                              updatingId === `${fd.id}:maturity-instruction` ||
+                              !["active", "matured"].includes(fd.status)
+                            }
+                            onChange={(event) =>
+                              updateMaturityInstruction(fd, event.target.value)
+                            }
+                            className="input-field min-w-48 bg-white py-2 text-xs"
+                          >
+                            {maturityInstructionOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="mt-2 max-w-64 text-xs font-semibold leading-relaxed text-slate-500">
+                            {getMaturityInstructionHelper(fd.maturityInstruction || "credit_to_account")}
+                          </p>
+                        </td>
+                      )}
                       <td className="px-4 py-3">
                         {adminMode ? (
                           <select

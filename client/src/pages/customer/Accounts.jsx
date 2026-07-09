@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -19,7 +19,7 @@ import TablePagination from "../../components/ui/TablePagination";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import { useAuth } from "../../context/useAuth";
 import DashboardLayout from "../../layouts/DashboardLayout";
-import { formatCurrency, maskAccountNumber } from "../../data/mockData";
+import { formatCurrency, maskAccountNumber } from "../../utils/format";
 import { getCustomerAccounts } from "../../utils/overdraft";
 import { getCustomerTransactionTitle, getTransactionStatusLabel, isLoanTransaction } from "../../utils/ui";
 

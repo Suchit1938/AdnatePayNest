@@ -1,4 +1,4 @@
-import {
+﻿import {
   AlertTriangle,
   BadgeCheck,
   Clock3,
@@ -23,7 +23,7 @@ import TablePagination from "../../components/ui/TablePagination";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
-import { formatCurrency } from "../../data/mockData";
+import { formatCurrency } from "../../utils/format";
 import { useToast } from "../../components/ui/useToast";
 import { getTierTone } from "../../utils/ui";
 
@@ -46,7 +46,7 @@ const formatCompactCurrency = (value) => {
     maximumFractionDigits: 0,
     notation: num >= 100000 ? "compact" : "standard",
   }).format(num);
-  return formatted.replace(/INR|Rs\./g, "₹").trim();
+  return formatted.replace(/INR|Rs\./g, "Rs.").trim();
 };
 
 const percentOf = (value, total) =>
@@ -426,7 +426,7 @@ function AdminDashboard() {
                 text:
                   pendingApprovals.length > 0
                     ? "Needs review"
-                    : "Queue clear · View history",
+                    : "Queue clear / View history",
               }}
               onClick={() => navigate("/admin/reports#approvals")}
             />
@@ -571,7 +571,7 @@ function AdminDashboard() {
               const activity = buildActivityDisplay(log);
 
               return (
-                <div key={log.id || `${log.action}-${log.createdAt}`} className="activity-item cursor-pointer transition-transform hover:scale-105" onClick={() => console.log('Log clicked', log.id)}>
+                <div key={log.id || `${log.action}-${log.createdAt}`} className="activity-item transition-transform hover:scale-105">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -594,7 +594,7 @@ function AdminDashboard() {
                         .join(" / ")}
                     </p>
                     <p className="hidden">
-                      {[log.actor, log.entityType, log.action].filter(Boolean).join(" · ")}
+                      {[log.actor, log.entityType, log.action].filter(Boolean).join(" / ")}
                     </p>
                   </div>
                 </div>

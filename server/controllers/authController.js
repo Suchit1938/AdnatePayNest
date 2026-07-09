@@ -80,6 +80,14 @@ const serializeUser = (user) => ({
   account: user.account,
   accounts: user.accounts,
   permissions: user.permissions,
+  notificationPreferences: {
+    inApp: user.notificationPreferences?.inApp !== false,
+    email: user.notificationPreferences?.email !== false,
+    transferAlerts: user.notificationPreferences?.transferAlerts !== false,
+    loanAlerts: user.notificationPreferences?.loanAlerts !== false,
+    depositAlerts: user.notificationPreferences?.depositAlerts !== false,
+    securityAlerts: user.notificationPreferences?.securityAlerts !== false,
+  },
   mustChangePassword: user.mustChangePassword,
 });
 

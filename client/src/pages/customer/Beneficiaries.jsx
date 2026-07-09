@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import api from "../../api/axios";
 import PageContent from "../../components/ui/PageContent";
 import PageHeader from "../../components/ui/PageHeader";
 import { useToast } from "../../components/ui/useToast";
 import DashboardLayout from "../../layouts/DashboardLayout";
-import { BANK_NAME, maskAccountNumber } from "../../data/mockData";
+import { BANK_NAME, maskAccountNumber } from "../../utils/format";
 
 const RequiredMark = () => <span className="ml-1 text-sm font-black text-red-600">*</span>;
 

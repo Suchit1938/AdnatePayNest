@@ -43,6 +43,12 @@ const rdTenureOptions = [
   { label: "2 Years", value: "24" },
 ];
 
+const maturityInstructionOptions = [
+  { value: "credit_to_account", label: "Credit to account" },
+  { value: "renew_principal_interest", label: "Renew principal + interest" },
+  { value: "manual_review", label: "Ask me at maturity" },
+];
+
 const installmentOptions = ["500", "1000", "5000"];
 const PREMATURE_WITHDRAWAL_PENALTY_RATE = 0.01;
 
@@ -116,6 +122,24 @@ const PreviewMetric = ({ label, value, tone = "default" }) => {
 
 const RequiredMark = () => <span className="ml-1 text-sm font-black text-red-600">*</span>;
 
+const getAmountValidationMessage = (value, label) => {
+  const amount = Number(value);
+
+  if (String(value).trim() === "" || !Number.isFinite(amount)) {
+    return `Enter a valid ${label}.`;
+  }
+
+  if (amount <= 0) {
+    return `${label} must be greater than zero.`;
+  }
+
+  if (!Number.isInteger(amount)) {
+    return `${label} must be a whole rupee amount.`;
+  }
+
+  return "";
+};
+
 const buildRdWithdrawalPreview = (rd) => {
   const accumulatedAmount = Number(
     rd.accumulatedValue ||
@@ -186,6 +210,16 @@ const RecurringDeposits = ({ embedded = false }) => {
     [rateCards, form.tenureMonths]
   );
   const minimumInstallmentAmount = Number(applicableRate?.minAmount || 500);
+  const installmentAmountError = useMemo(() => {
+    const amountError = getAmountValidationMessage(form.monthlyInstallmentAmount, "RD installment");
+
+    if (amountError) return amountError;
+    if (Number(form.monthlyInstallmentAmount) < minimumInstallmentAmount) {
+      return `Minimum RD installment is Rs. ${minimumInstallmentAmount.toLocaleString("en-IN")}.`;
+    }
+
+    return "";
+  }, [form.monthlyInstallmentAmount, minimumInstallmentAmount]);
   const availableInstallmentOptions = useMemo(
     () =>
       [...new Set([String(minimumInstallmentAmount), form.monthlyInstallmentAmount, ...installmentOptions])]
@@ -244,8 +278,8 @@ const RecurringDeposits = ({ embedded = false }) => {
   };
 
   const calculateRecurringDepositPreview = () => {
-    if (Number(form.monthlyInstallmentAmount || 0) < minimumInstallmentAmount) {
-      toast.warning(`Minimum RD installment is Rs. ${minimumInstallmentAmount.toLocaleString("en-IN")}.`);
+    if (installmentAmountError) {
+      toast.warning(installmentAmountError);
       return;
     }
 
@@ -256,8 +290,8 @@ const RecurringDeposits = ({ embedded = false }) => {
   const createRecurringDeposit = async (event) => {
     event.preventDefault();
 
-    if (Number(form.monthlyInstallmentAmount || 0) < minimumInstallmentAmount) {
-      toast.warning(`Minimum RD installment is Rs. ${minimumInstallmentAmount.toLocaleString("en-IN")}.`);
+    if (installmentAmountError) {
+      toast.warning(installmentAmountError);
       return;
     }
 
@@ -313,6 +347,21 @@ const RecurringDeposits = ({ embedded = false }) => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || successMessage || "Unable to update RD.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
+  const updateMaturityInstruction = async (rd, maturityInstruction) => {
+    setWorkingId(`${rd.id}:maturity-instruction`);
+    try {
+      await api.patch(`/recurring-deposits/${rd.id}/maturity-instruction`, {
+        maturityInstruction,
+      });
+      toast.success("RD maturity instruction updated.");
+      await loadRecurringDeposits();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to update maturity instruction.");
     } finally {
       setWorkingId("");
     }
@@ -406,7 +455,8 @@ const RecurringDeposits = ({ embedded = false }) => {
                 <select
                   value={form.monthlyInstallmentAmount}
                   onChange={(event) => updateForm("monthlyInstallmentAmount", event.target.value)}
-                  className="input-field"
+                  className={`input-field ${installmentAmountError ? "border-red-300 bg-red-50/50 focus:border-red-400 focus:ring-red-100" : ""}`}
+                  aria-invalid={Boolean(installmentAmountError)}
                 >
                   {availableInstallmentOptions.map((amount) => (
                     <option key={amount} value={amount}>
@@ -414,6 +464,7 @@ const RecurringDeposits = ({ embedded = false }) => {
                     </option>
                   ))}
                 </select>
+                {installmentAmountError && <p className="mt-2 text-xs font-semibold text-red-600">{installmentAmountError}</p>}
               </label>
 
               <div className="label-field">
@@ -538,6 +589,7 @@ const RecurringDeposits = ({ embedded = false }) => {
                 <button
                   type="button"
                   onClick={calculateRecurringDepositPreview}
+                  disabled={Boolean(installmentAmountError)}
                   className="btn-secondary justify-center"
                 >
                   <Calculator size={18} />
@@ -546,7 +598,7 @@ const RecurringDeposits = ({ embedded = false }) => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !calculatedPreview || Boolean(pendingCreateRequest)}
+                  disabled={isSubmitting || !calculatedPreview || Boolean(pendingCreateRequest) || Boolean(installmentAmountError)}
                   className="btn-primary justify-center"
                   title={pendingCreateRequest ? "An RD creation request is already pending manager approval." : "Create RD"}
                 >
@@ -595,6 +647,7 @@ const RecurringDeposits = ({ embedded = false }) => {
                     <th className="px-4 py-3">Value (₹)</th>
                     <th className="px-4 py-3">Maturity</th>
                     <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Maturity Instruction</th>
                     <th className="px-4 py-3">Action</th>
                   </tr>
                 </thead>
@@ -646,6 +699,25 @@ const RecurringDeposits = ({ embedded = false }) => {
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusStyles[rd.status] || statusStyles.active}`}>
                             {statusLabel(rd.status)}
                           </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={rd.maturityInstruction || "credit_to_account"}
+                            disabled={
+                              workingId === `${rd.id}:maturity-instruction` ||
+                              !["active", "matured"].includes(rd.status)
+                            }
+                            onChange={(event) =>
+                              updateMaturityInstruction(rd, event.target.value)
+                            }
+                            className="input-field min-w-48 bg-white py-2 text-xs"
+                          >
+                            {maturityInstructionOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-2">

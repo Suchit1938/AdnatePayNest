@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import api from "../api/axios";
+import { useToast } from "../components/ui/useToast";
 import { AuthContext } from "./AuthContextValue";
 
+const authClearedMessages = {
+  SESSION_EXPIRED: "Your session expired. Please sign in again.",
+  SESSION_INVALIDATED: "Your session ended because this account signed in elsewhere.",
+  TOKEN_INVALID: "Your session could not be verified. Please sign in again.",
+};
+
 export const AuthProvider = ({ children }) => {
+  const toast = useToast();
   const [user, setUser] = useState(() => {
     const storedUser = localStorage.getItem("adnate-user");
     return storedUser ? JSON.parse(storedUser) : null;
@@ -59,9 +67,15 @@ export const AuthProvider = ({ children }) => {
   }, [token]);
 
   useEffect(() => {
-    const clearAuth = () => {
+    const clearAuth = (event) => {
       setUser(null);
       setToken(null);
+
+      const message = authClearedMessages[event.detail?.reason];
+
+      if (message) {
+        toast.warning(message);
+      }
     };
 
     window.addEventListener("adnate-auth-cleared", clearAuth);
@@ -69,7 +83,7 @@ export const AuthProvider = ({ children }) => {
     return () => {
       window.removeEventListener("adnate-auth-cleared", clearAuth);
     };
-  }, []);
+  }, [toast]);
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post("/auth/login", { email, password });

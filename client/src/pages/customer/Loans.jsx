@@ -24,6 +24,7 @@ import SectionCard from "../../components/ui/SectionCard";
 import TablePagination from "../../components/ui/TablePagination";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import { useToast } from "../../components/ui/useToast";
+import LoanTimeline from "../../components/loans/LoanTimeline";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
 import { showEmailDeliveryToast } from "../../utils/emailToast";
@@ -57,14 +58,6 @@ const customerFactorLabels = {
   accountHistory: "Account History",
   overdraftUsage: "Overdraft Usage",
 };
-
-const loanStageSteps = [
-  { key: "submitted", label: "Submitted" },
-  { key: "under_review", label: "Review" },
-  { key: "approved", label: "Approved" },
-  { key: "disbursed", label: "Disbursed" },
-  { key: "closed", label: "Closed" },
-];
 
 const getCustomerFactorStatus = (score, maxScore = 0) => {
   const numericScore = Number(score || 0);
@@ -456,13 +449,6 @@ const Loans = () => {
   const amortizationPagination = usePaginatedRows(selectedLoanAmortizationRows);
   const canManageRepayment = selectedLoan?.status === "disbursed";
   const isApprovedAwaitingDisbursal = selectedLoan?.status === "approved";
-  const selectedLoanStageIndex =
-    selectedLoan?.status === "rejected"
-      ? -1
-      : Math.max(
-          0,
-          loanStageSteps.findIndex((step) => step.key === selectedLoan?.status)
-        );
   const selectedLoanNextStep = selectedLoan
     ? selectedLoan.additionalInfoRequested
       ? selectedLoan.managerNote || "Manager requested more information."
@@ -1706,29 +1692,7 @@ const Loans = () => {
                   </div>
                 </div>
 
-                <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-5">
-                  {loanStageSteps.map((step, index) => {
-                    const isComplete = selectedLoanStageIndex >= index;
-                    const isCurrent = selectedLoan?.status === step.key;
-
-                    return (
-                      <div
-                        key={step.key}
-                        className={`rounded-lg border px-3 py-2 ${
-                          isCurrent
-                            ? "border-blue-200 bg-blue-50 text-blue-800"
-                            : isComplete
-                              ? "border-emerald-100 bg-emerald-50 text-emerald-800"
-                              : "border-bank-card-border bg-white text-slate-500"
-                        }`}
-                      >
-                        <p className="text-xs font-bold uppercase tracking-[0.12em]">
-                          {step.label}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
+                <LoanTimeline loan={selectedLoan} />
 
                 <div className="mt-5 overflow-x-auto border-t border-bank-card-border pt-4">
                   <div className="flex min-w-max gap-2">

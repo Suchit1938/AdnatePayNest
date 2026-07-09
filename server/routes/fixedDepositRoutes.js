@@ -8,6 +8,7 @@ const {
   renewFixedDeposit,
   requestMaturityPayout,
   requestPrematureWithdrawal,
+  updateMaturityInstruction,
   updateDepositRates,
   updateFixedDepositStatus,
 } = require('../controllers/fixedDepositController');
@@ -22,6 +23,7 @@ router.get('/rates', protect, authorize('customer', 'admin'), getDepositRates);
 router.patch('/rates', protect, authorize('admin'), updateDepositRates);
 router.get('/customers', protect, authorize('admin'), getFixedDepositCustomers);
 router.post('/:id/premature-withdrawal', protect, authorize('customer'), requestPrematureWithdrawal);
+router.patch('/:id/maturity-instruction', protect, authorize('customer'), updateMaturityInstruction);
 router.post('/:id/payout', protect, authorize('customer'), requestMaturityPayout);
 router.post('/:id/renew', protect, authorize('customer'), renewFixedDeposit);
 router.patch('/:id/status', protect, authorize('admin'), updateFixedDepositStatus);

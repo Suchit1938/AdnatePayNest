@@ -104,6 +104,11 @@ const recurringDepositSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    maturityInstruction: {
+      type: String,
+      enum: ['credit_to_account', 'renew_principal_interest', 'manual_review'],
+      default: 'credit_to_account',
+    },
     interestEarned: {
       type: Number,
       required: true,

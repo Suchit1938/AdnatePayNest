@@ -28,6 +28,7 @@ const titlesByAction = {
   'fd.premature_withdrawal.customer': 'FD Premature Withdrawal',
   'fd.renewed.customer': 'FD Renewed',
   'fd.maturity_credited.customer': 'Maturity Amount Credited',
+  'fd.maturity_instruction.updated.customer': 'FD Maturity Instruction Updated',
   'deposit.fd.create.requested.customer': 'FD Request Submitted',
   'deposit.fd.create.requested.manager': 'FD Approval Needed',
   'deposit.fd.create.requested.admin': 'FD Request Submitted',
@@ -54,6 +55,7 @@ const titlesByAction = {
   'rd.premature_withdrawal.customer': 'RD Premature Withdrawal',
   'rd.renewed.customer': 'RD Renewed',
   'rd.maturity_credited.customer': 'Maturity Amount Credited',
+  'rd.maturity_instruction.updated.customer': 'RD Maturity Instruction Updated',
   'deposit.rd.create.requested.customer': 'RD Request Submitted',
   'deposit.rd.create.requested.manager': 'RD Approval Needed',
   'deposit.rd.create.requested.admin': 'RD Request Submitted',
@@ -117,6 +119,19 @@ const serializeNotification = (log) => ({
   entityId: log.entityId,
   metadata: log.metadata || {},
 });
+
+const isAllowedByPreferences = (log, preferences = {}) => {
+  if (preferences.inApp === false) return false;
+
+  const action = String(log.action || '');
+
+  if (action.includes('loan.') && preferences.loanAlerts === false) return false;
+  if ((action.startsWith('fd.') || action.startsWith('rd.') || action.startsWith('deposit.')) && preferences.depositAlerts === false) return false;
+  if ((action.startsWith('transfer.') || action.startsWith('approval.')) && preferences.transferAlerts === false) return false;
+  if ((action.includes('password') || action.includes('login')) && preferences.securityAlerts === false) return false;
+
+  return true;
+};
 
 const formatDate = (value) =>
   new Date(value).toLocaleDateString('en-IN', {
@@ -231,7 +246,10 @@ const getNotifications = async (req, res) => {
   const logs = await SystemLog.find(filter).sort({ createdAt: -1 }).limit(50);
 
   res.json({
-    notifications: logs.map(serializeNotification),
+    preferences: req.user.notificationPreferences || {},
+    notifications: logs
+      .filter((log) => isAllowedByPreferences(log, req.user.notificationPreferences || {}))
+      .map(serializeNotification),
   });
 };
 

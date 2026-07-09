@@ -60,6 +60,11 @@ const fixedDepositSchema = new mongoose.Schema(
       enum: ['cumulative', 'on_maturity', 'monthly', 'quarterly', 'yearly'],
       default: 'cumulative',
     },
+    maturityInstruction: {
+      type: String,
+      enum: ['credit_to_account', 'renew_principal_interest', 'manual_review'],
+      default: 'credit_to_account',
+    },
     maturityAmount: {
       type: Number,
       required: true,

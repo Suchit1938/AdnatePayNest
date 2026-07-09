@@ -13,6 +13,16 @@ const {
 
 const toNumber = (value) => Number(value || 0);
 
+const parsePositiveWholeAmount = (value) => {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount)) {
+    return null;
+  }
+
+  return amount;
+};
+
 const addMonths = (value, months) => {
   const date = new Date(value || new Date());
   date.setMonth(date.getMonth() + Number(months || 0));
@@ -102,9 +112,10 @@ const approveFdCreate = async ({ request, customer, manager, session }) => {
   const payload = request.payload || {};
   const calculation = request.calculation || {};
   const paymentAccount = await findCustomerPaymentAccount(customer, payload.linkedAccountNumber, session);
-  const depositAmount = Math.round(toNumber(payload.depositAmount));
+  const depositAmount = parsePositiveWholeAmount(payload.depositAmount);
 
   if (!paymentAccount) throw new Error('Linked account not found');
+  if (depositAmount === null) throw new Error('FD amount must be a positive whole rupee amount');
   if (toWholeRupees(paymentAccount.walletBalance) < depositAmount) {
     throw new Error('Insufficient balance to approve FD creation');
   }
@@ -174,10 +185,11 @@ const approveRdCreate = async ({ request, customer, manager, session }) => {
   const payload = request.payload || {};
   const calculation = request.calculation || {};
   const paymentAccount = await findCustomerPaymentAccount(customer, payload.linkedAccountNumber, session);
-  const installment = Math.round(toNumber(payload.monthlyInstallmentAmount));
+  const installment = parsePositiveWholeAmount(payload.monthlyInstallmentAmount);
   const startDate = payload.startDate ? new Date(payload.startDate) : new Date();
 
   if (!paymentAccount) throw new Error('Linked account not found');
+  if (installment === null) throw new Error('RD installment must be a positive whole rupee amount');
   if (toWholeRupees(paymentAccount.walletBalance) < installment) {
     throw new Error('Insufficient balance to approve RD creation');
   }

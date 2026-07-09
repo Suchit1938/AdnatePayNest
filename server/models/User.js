@@ -213,6 +213,32 @@ const userSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    notificationPreferences: {
+      inApp: {
+        type: Boolean,
+        default: true,
+      },
+      email: {
+        type: Boolean,
+        default: true,
+      },
+      transferAlerts: {
+        type: Boolean,
+        default: true,
+      },
+      loanAlerts: {
+        type: Boolean,
+        default: true,
+      },
+      depositAlerts: {
+        type: Boolean,
+        default: true,
+      },
+      securityAlerts: {
+        type: Boolean,
+        default: true,
+      },
+    },
     passwordResetOtpHash: {
       type: String,
       select: false,

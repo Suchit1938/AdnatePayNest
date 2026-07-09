@@ -1232,6 +1232,18 @@ const updateMyProfile = async (req, res) => {
     user.address = trimValue(req.body.address);
   }
 
+  if (req.body.notificationPreferences !== undefined) {
+    const preferences = req.body.notificationPreferences || {};
+    user.notificationPreferences = {
+      inApp: preferences.inApp !== false,
+      email: preferences.email !== false,
+      transferAlerts: preferences.transferAlerts !== false,
+      loanAlerts: preferences.loanAlerts !== false,
+      depositAlerts: preferences.depositAlerts !== false,
+      securityAlerts: preferences.securityAlerts !== false,
+    };
+  }
+
   await user.save();
 
   res.json({

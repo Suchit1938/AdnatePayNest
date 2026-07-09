@@ -74,6 +74,16 @@ const PREMATURE_WITHDRAWAL_PENALTY_RATE = 0.01;
 
 const toNumber = (value) => Number(value || 0);
 
+const parsePositiveWholeAmount = (value) => {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount)) {
+    return null;
+  }
+
+  return amount;
+};
+
 const addMonths = (value, months) => {
   const date = new Date(value || new Date());
   date.setMonth(date.getMonth() + Number(months || 0));
@@ -206,6 +216,7 @@ const serializeRecurringDeposit = (rd) => ({
   maturityDate: rd.maturityDate,
   totalInvestment: rd.totalInvestment,
   maturityAmount: rd.maturityAmount,
+  maturityInstruction: rd.maturityInstruction || 'credit_to_account',
   interestEarned: rd.interestEarned,
   accumulatedValue: rd.accumulatedValue,
   installmentsPaid: rd.installmentsPaid,
@@ -269,8 +280,12 @@ const createRecurringDeposit = async (req, res) => {
     linkedAccountNumber,
   } = req.body;
 
-  const installment = Math.round(toNumber(monthlyInstallmentAmount));
+  const installment = parsePositiveWholeAmount(monthlyInstallmentAmount);
   const numericTenureMonths = Math.round(toNumber(tenureMonths));
+
+  if (installment === null) {
+    return res.status(400).json({ message: 'RD installment must be a positive whole rupee amount' });
+  }
 
   if (!ALLOWED_RD_TENURE_MONTHS.includes(numericTenureMonths)) {
     return res.status(400).json({ message: 'RD tenure must be 6 months, 1 year, or 2 years' });
@@ -722,6 +737,45 @@ const requestMaturityPayout = async (req, res) => {
   }
 };
 
+const updateMaturityInstruction = async (req, res) => {
+  const allowedInstructions = ['credit_to_account', 'renew_principal_interest', 'manual_review'];
+  const maturityInstruction = String(req.body.maturityInstruction || '').trim();
+
+  if (!allowedInstructions.includes(maturityInstruction)) {
+    return res.status(400).json({ message: 'Select a valid maturity instruction' });
+  }
+
+  const rd = await RecurringDeposit.findOne({
+    _id: req.params.id,
+    customer: req.user._id,
+  });
+
+  if (!rd) {
+    return res.status(404).json({ message: 'Recurring deposit not found' });
+  }
+
+  if (!['active', 'matured'].includes(rd.status)) {
+    return res.status(400).json({ message: 'Maturity instruction can be updated only for active or matured RDs' });
+  }
+
+  rd.maturityInstruction = maturityInstruction;
+  await rd.save();
+
+  await logRdEvent(
+    rd,
+    req.user,
+    'rd.maturity_instruction.updated.customer',
+    `Maturity instruction updated for RD ${rd.rdNumber}.`,
+    'info',
+    { maturityInstruction }
+  );
+
+  res.json({
+    message: 'RD maturity instruction updated.',
+    recurringDeposit: serializeRecurringDeposit(rd),
+  });
+};
+
 const renewRecurringDeposit = async (req, res) => {
   const originalRd = await RecurringDeposit.findOne({
     _id: req.params.id,
@@ -802,4 +856,5 @@ module.exports = {
   renewRecurringDeposit,
   requestMaturityPayout,
   requestPrematureWithdrawal,
+  updateMaturityInstruction,
 };

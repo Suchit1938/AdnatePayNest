@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   Download,
@@ -14,7 +14,7 @@ import TablePagination from "../../components/ui/TablePagination";
 import { useToast } from "../../components/ui/useToast";
 import usePaginatedRows from "../../components/ui/usePaginatedRows";
 import DashboardLayout from "../../layouts/DashboardLayout";
-import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../data/mockData";
+import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../utils/format";
 import { useAuth } from "../../context/useAuth";
 import { getCustomerAccounts } from "../../utils/overdraft";
 import {

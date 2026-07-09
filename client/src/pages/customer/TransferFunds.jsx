@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Wallet } from "lucide-react";
 import api from "../../api/axios";
 import StatsCard from "../../components/dashboard/StatsCard";
@@ -7,7 +7,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import SectionCard from "../../components/ui/SectionCard";
 import { useToast } from "../../components/ui/useToast";
 import DashboardLayout from "../../layouts/DashboardLayout";
-import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../data/mockData";
+import { BANK_NAME, formatCurrency, maskAccountNumber } from "../../utils/format";
 import { useAuth } from "../../context/useAuth";
 
 const createTransferIdempotencyKey = () => {
@@ -52,6 +52,7 @@ const TransferFunds = () => {
   const [isOwnTransferring, setIsOwnTransferring] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [transferReview, setTransferReview] = useState(null);
   const transferLocks = useRef({
     beneficiary: false,
     own: false,
@@ -167,8 +168,8 @@ const TransferFunds = () => {
     });
   };
 
-  const submitTransfer = async (event) => {
-    event.preventDefault();
+  const submitTransfer = async (event, confirmed = false) => {
+    event?.preventDefault();
     if (transferLocks.current.beneficiary) return;
 
     setMessage("");
@@ -184,7 +185,23 @@ const TransferFunds = () => {
       return;
     }
 
+    if (!confirmed) {
+      setTransferReview({
+        mode: "beneficiary",
+        title: "Confirm Payee Transfer",
+        from: accountSelectLabel(selectedFromAccount),
+        to: `${selectedBeneficiary.name} / ${maskAccountNumber(effectiveFormData.toAccountNumber)}`,
+        amount: beneficiaryTransferAmount,
+        note:
+          overdraftNeeded > 0
+            ? `${formatCurrency(overdraftNeeded)} will be drawn from overdraft for this transfer.`
+            : "This transfer will be covered by your available account balance.",
+      });
+      return;
+    }
+
     try {
+      setTransferReview(null);
       transferLocks.current.beneficiary = true;
       setIsTransferring(true);
       const { data } = await api.post("/transfers", {
@@ -225,8 +242,8 @@ const TransferFunds = () => {
     }
   };
 
-  const submitOwnTransfer = async (event) => {
-    event.preventDefault();
+  const submitOwnTransfer = async (event, confirmed = false) => {
+    event?.preventDefault();
     if (transferLocks.current.own) return;
 
     setMessage("");
@@ -271,7 +288,20 @@ const TransferFunds = () => {
       return;
     }
 
+    if (!confirmed) {
+      setTransferReview({
+        mode: "own",
+        title: "Confirm Own Account Transfer",
+        from: accountSelectLabel(selectedOwnFromAccount),
+        to: accountSelectLabel(selectedOwnToAccount),
+        amount: ownTransferAmount,
+        note: "OD and manager approval are not applied to own account transfers.",
+      });
+      return;
+    }
+
     try {
+      setTransferReview(null);
       transferLocks.current.own = true;
       setIsOwnTransferring(true);
       const { data } = await api.post("/transfers/own-account", {
@@ -415,11 +445,11 @@ const TransferFunds = () => {
           <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900 lg:col-span-2">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <p className="font-semibold">Balance (₹)</p>
+                <p className="font-semibold">Balance (Rs.)</p>
                 <p className="mt-1 text-lg font-bold">{formatCurrency(selectedBalance)}</p>
               </div>
               <div>
-                <p className="font-semibold">OD Available (₹)</p>
+                <p className="font-semibold">OD Available (Rs.)</p>
                 <p className="mt-1 text-lg font-bold">{formatCurrency(selectedOdAvailable)}</p>
               </div>
               <div>
@@ -632,6 +662,63 @@ const TransferFunds = () => {
             </form>
           )}
         </SectionCard>
+
+        {transferReview && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">
+                Review before sending
+              </p>
+              <h2 className="mt-2 text-2xl font-black text-slate-950">
+                {transferReview.title}
+              </h2>
+              <div className="mt-5 space-y-3 rounded-xl border border-bank-card-border bg-bank-surface p-4">
+                <div className="flex justify-between gap-4">
+                  <span className="text-sm font-bold text-slate-500">From</span>
+                  <span className="text-right text-sm font-black text-slate-900">
+                    {transferReview.from}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-sm font-bold text-slate-500">To</span>
+                  <span className="text-right text-sm font-black text-slate-900">
+                    {transferReview.to}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 border-t border-slate-200 pt-3">
+                  <span className="text-sm font-bold text-slate-500">Amount</span>
+                  <span className="text-right text-lg font-black text-slate-950">
+                    {formatCurrency(transferReview.amount)}
+                  </span>
+                </div>
+              </div>
+              <p className="mt-4 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
+                {transferReview.note}
+              </p>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setTransferReview(null)}
+                  className="btn-secondary justify-center"
+                >
+                  Edit Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    transferReview.mode === "own"
+                      ? submitOwnTransfer(null, true)
+                      : submitTransfer(null, true)
+                  }
+                  className="btn-primary justify-center"
+                  disabled={isTransferring || isOwnTransferring}
+                >
+                  {isTransferring || isOwnTransferring ? "Processing..." : "Confirm & Send"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </PageContent>
     </DashboardLayout>
   );

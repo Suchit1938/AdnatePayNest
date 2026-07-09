@@ -3,7 +3,7 @@ const { drawLogo } = require('../utils/branding');
 
 const normalizeText = (value) =>
   String(value ?? '')
-    .replace(/₹|â‚¹/g, 'INR ')
+    .replace(/Rs\.|INR/g, 'INR ')
     .normalize('NFKD')
     .replace(/[^\x20-\x7E]/g, '')
     .replace(/\s+/g, ' ')

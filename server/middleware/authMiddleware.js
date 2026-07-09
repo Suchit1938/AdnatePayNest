@@ -45,7 +45,12 @@ const protect = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
-    res.status(401).json({ message: 'Not authorized, token invalid' });
+    const isExpired = error.name === 'TokenExpiredError';
+
+    res.status(401).json({
+      message: isExpired ? 'Your session has expired. Please sign in again.' : 'Not authorized, token invalid',
+      code: isExpired ? 'SESSION_EXPIRED' : 'TOKEN_INVALID',
+    });
   }
 };
 
