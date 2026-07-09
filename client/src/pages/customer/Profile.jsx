@@ -378,47 +378,7 @@ const Profile = () => {
           </form>
         </SectionCard>
 
-        <SectionCard
-          title="Notification Preferences"
-          subtitle="Choose which alert categories should appear for your account."
-          icon={Bell}
-        >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {notificationOptions.map((option) => {
-              const checked = profile.notificationPreferences?.[option.key] !== false;
-
-              return (
-                <label
-                  key={option.key}
-                  className={`flex items-start gap-3 rounded-xl border p-4 transition ${
-                    checked
-                      ? "border-blue-100 bg-blue-50/60"
-                      : "border-bank-card-border bg-white"
-                  } ${!isEditing ? "opacity-80" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!isEditing}
-                    onChange={(event) =>
-                      updateNotificationPreference(option.key, event.target.checked)
-                    }
-                    className="mt-1 h-4 w-4 rounded border-slate-300 text-bank-accent"
-                  />
-                  <span>
-                    <span className="block text-sm font-black text-slate-950">
-                      {option.label}
-                    </span>
-                    <span className="mt-1 block text-sm font-semibold leading-5 text-slate-500">
-                      {option.helper}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </SectionCard>
-
+        
         <SectionCard
           title="Change Password"
           subtitle="Verify the password change with an OTP sent to your registered email."
