@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BadgeIndianRupee,
   Edit3,
@@ -644,382 +644,413 @@ function Classifications() {
       </PageContent>
 
       {isCreatingTier && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            className="absolute inset-0 cursor-default"
+            aria-label="Close new classification"
+            onClick={closeCreateModal}
+          />
           <form
             onSubmit={saveNewTier}
-            className="card max-h-[92vh] w-full max-w-3xl overflow-y-auto shadow-2xl"
+            className="relative flex h-[85vh] min-h-[500px] max-h-[850px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 p-6">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">
-                  New Classification
-                </p>
-                <h2 className="mt-1 text-2xl font-bold text-slate-950">
-                  Add Customer Classification
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={closeCreateModal}
-                className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
-                aria-label="Close add classification modal"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-6 md:grid-cols-2">
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Classification Name<RequiredMark />
-                </span>
-                <input
-                  required
-                  value={createForm.label}
-                  onChange={(event) => updateCreateForm("label", event.target.value)}
-                  className="input-field"
-                  placeholder="Example: Diamond"
-                />
-                <FieldError message={createErrors.label} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Per Transfer Limit (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={createForm.perTxnLimit}
-                  onChange={(event) =>
-                    updateCreateForm("perTxnLimit", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={createErrors.perTxnLimit} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Daily Limit (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={createForm.dailyLimit}
-                  onChange={(event) =>
-                    updateCreateForm("dailyLimit", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={createErrors.dailyLimit} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Monthly Limit (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={createForm.monthlyLimit}
-                  onChange={(event) =>
-                    updateCreateForm("monthlyLimit", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={createErrors.monthlyLimit} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Penalty Amount (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={createForm.penaltyAmount}
-                  onChange={(event) =>
-                    updateCreateForm("penaltyAmount", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={createErrors.penaltyAmount} />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Monthly OD Interest (%)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0.01"
-                  step="0.01"
-                  type="number"
-                  value={createForm.interestRate}
-                  onChange={(event) =>
-                    updateCreateForm("interestRate", event.target.value)
-                  }
-                  className="input-field"
-                  placeholder="1.5"
-                />
-                {createForm.interestRate && (
-                  <p className="mt-2 text-xs font-semibold text-blue-700">
-                    Saved as {formatMonthlyInterestRate(createForm.interestRate)}
+            {/* Modal Header */}
+            <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0 border-l-4 border-blue-600 pl-4">
+                  <p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700">
+                    New Classification
                   </p>
-                )}
-                <FieldError message={createErrors.interestRate} />
-              </label>
-
-              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm font-semibold text-blue-800 md:col-span-2">
-                Fixed overdraft policy: minimum 1-day interest, clear before month-end,{" "}
-                {GRACE_PERIOD_DAYS}-day grace window, {REVIEW_CYCLE.toLowerCase()} review.
+                  <h2 className="mt-2 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
+                    Add Customer Classification
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeCreateModal}
+                  className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
+                >
+                  <X size={17} />
+                  Cancel
+                </button>
               </div>
-
-              <AccountTypeRulesEditor
-                form={createForm}
-                errors={createErrors}
-                onChange={updateCreateAccountRule}
-              />
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Eligibility
-                </span>
-                <textarea
-                  rows={3}
-                  value={createForm.eligibility}
-                  onChange={(event) =>
-                    updateCreateForm("eligibility", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={createErrors.eligibility} />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Review Notes
-                </span>
-                <textarea
-                  rows={3}
-                  value={createForm.reviewNotes}
-                  onChange={(event) =>
-                    updateCreateForm("reviewNotes", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={createErrors.reviewNotes} />
-              </label>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 p-6">
-              <button
-                type="button"
-                onClick={closeCreateModal}
-                className="rounded-lg border border-slate-200 px-5 py-3 font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button type="submit" className="btn-primary">
-                Add Classification
-              </button>
+            {/* Scrollable Form Body */}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 bg-slate-50/50 space-y-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Classification Name<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    value={createForm.label}
+                    onChange={(event) => updateCreateForm("label", event.target.value)}
+                    className="input-field"
+                    placeholder="Example: Diamond"
+                  />
+                  <FieldError message={createErrors.label} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Per Transfer Limit (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={createForm.perTxnLimit}
+                    onChange={(event) =>
+                      updateCreateForm("perTxnLimit", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={createErrors.perTxnLimit} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Daily Limit (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={createForm.dailyLimit}
+                    onChange={(event) =>
+                      updateCreateForm("dailyLimit", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={createErrors.dailyLimit} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Monthly Limit (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={createForm.monthlyLimit}
+                    onChange={(event) =>
+                      updateCreateForm("monthlyLimit", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={createErrors.monthlyLimit} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Penalty Amount (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={createForm.penaltyAmount}
+                    onChange={(event) =>
+                      updateCreateForm("penaltyAmount", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={createErrors.penaltyAmount} />
+                </label>
+
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Monthly OD Interest (%)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0.01"
+                    step="0.01"
+                    type="number"
+                    value={createForm.interestRate}
+                    onChange={(event) =>
+                      updateCreateForm("interestRate", event.target.value)
+                    }
+                    className="input-field"
+                    placeholder="1.5"
+                  />
+                  {createForm.interestRate && (
+                    <p className="mt-2 text-xs font-semibold text-blue-700">
+                      Saved as {formatMonthlyInterestRate(createForm.interestRate)}
+                    </p>
+                  )}
+                  <FieldError message={createErrors.interestRate} />
+                </label>
+
+                <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800 md:col-span-2">
+                  Fixed overdraft policy: minimum 1-day interest, clear before month-end,{" "}
+                  {GRACE_PERIOD_DAYS}-day grace window, {REVIEW_CYCLE.toLowerCase()} review.
+                </div>
+
+                <AccountTypeRulesEditor
+                  form={createForm}
+                  errors={createErrors}
+                  onChange={updateCreateAccountRule}
+                />
+
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Eligibility
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={createForm.eligibility}
+                    onChange={(event) =>
+                      updateCreateForm("eligibility", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={createErrors.eligibility} />
+                </label>
+
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Review Notes
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={createForm.reviewNotes}
+                    onChange={(event) =>
+                      updateCreateForm("reviewNotes", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={createErrors.reviewNotes} />
+                </label>
+              </div>
+            </div>
+
+            {/* Form Actions Footer */}
+            <div className="border-t border-bank-card-border bg-white px-6 py-4 shrink-0">
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={closeCreateModal}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary">
+                  Add Classification
+                </button>
+              </div>
             </div>
           </form>
         </div>
       )}
 
       {editingTier && editForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            className="absolute inset-0 cursor-default"
+            aria-label="Close edit classification"
+            onClick={closeEditModal}
+          />
           <form
             onSubmit={saveTierChanges}
-            className="card max-h-[92vh] w-full max-w-3xl overflow-y-auto shadow-2xl"
+            className="relative flex h-[85vh] min-h-[500px] max-h-[850px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 p-6">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">
-                  Classification Editor
-                </p>
-                <h2 className="mt-1 text-2xl font-bold text-slate-950">
-                  Edit {editingTier.label} Tier
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={closeEditModal}
-                className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
-                aria-label="Close edit modal"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-6 md:grid-cols-2">
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Classification Name<RequiredMark />
-                </span>
-                <input
-                  required
-                  value={editForm.label}
-                  onChange={(event) => updateEditForm("label", event.target.value)}
-                  className="input-field"
-                />
-                <FieldError message={editErrors.label} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Per Transfer Limit (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={editForm.perTxnLimit}
-                  onChange={(event) =>
-                    updateEditForm("perTxnLimit", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={editErrors.perTxnLimit} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Daily Limit (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={editForm.dailyLimit}
-                  onChange={(event) =>
-                    updateEditForm("dailyLimit", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={editErrors.dailyLimit} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Monthly Limit (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={editForm.monthlyLimit}
-                  onChange={(event) =>
-                    updateEditForm("monthlyLimit", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={editErrors.monthlyLimit} />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-600">
-                  Penalty Amount (Rs.)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0"
-                  type="number"
-                  value={editForm.penaltyAmount}
-                  onChange={(event) =>
-                    updateEditForm("penaltyAmount", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={editErrors.penaltyAmount} />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Monthly OD Interest (%)<RequiredMark />
-                </span>
-                <input
-                  required
-                  min="0.01"
-                  step="0.01"
-                  type="number"
-                  value={editForm.interestRate}
-                  onChange={(event) =>
-                    updateEditForm("interestRate", event.target.value)
-                  }
-                  className="input-field"
-                  placeholder="1.5"
-                />
-                {editForm.interestRate && (
-                  <p className="mt-2 text-xs font-semibold text-blue-700">
-                    Saved as {formatMonthlyInterestRate(editForm.interestRate)}
+            {/* Modal Header */}
+            <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0 border-l-4 border-indigo-600 pl-4">
+                  <p className="text-xs font-black uppercase tracking-[0.14em] text-indigo-700">
+                    Classification Editor
                   </p>
-                )}
-                <FieldError message={editErrors.interestRate} />
-              </label>
-
-              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm font-semibold text-blue-800 md:col-span-2">
-                Fixed overdraft policy: minimum 1-day interest, clear before month-end,{" "}
-                {GRACE_PERIOD_DAYS}-day grace window, {REVIEW_CYCLE.toLowerCase()} review.
+                  <h2 className="mt-2 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
+                    Edit {editingTier.label} Tier
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
+                >
+                  <X size={17} />
+                  Cancel
+                </button>
               </div>
-
-              <AccountTypeRulesEditor
-                form={editForm}
-                errors={editErrors}
-                onChange={updateEditAccountRule}
-              />
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Eligibility
-                </span>
-                <textarea
-                  rows={3}
-                  value={editForm.eligibility}
-                  onChange={(event) =>
-                    updateEditForm("eligibility", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={editErrors.eligibility} />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-semibold text-slate-600">
-                  Review Notes
-                </span>
-                <textarea
-                  rows={3}
-                  value={editForm.reviewNotes}
-                  onChange={(event) =>
-                    updateEditForm("reviewNotes", event.target.value)
-                  }
-                  className="input-field"
-                />
-                <FieldError message={editErrors.reviewNotes} />
-              </label>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 p-6">
-              <button
-                type="button"
-                onClick={closeEditModal}
-                className="rounded-lg border border-slate-200 px-5 py-3 font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn-primary"
-              >
-                Save Changes
-              </button>
+            {/* Scrollable Form Body */}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 bg-slate-50/50 space-y-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Classification Name<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    value={editForm.label}
+                    onChange={(event) => updateEditForm("label", event.target.value)}
+                    className="input-field"
+                    placeholder="Example: Diamond"
+                  />
+                  <FieldError message={editErrors.label} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Per Transfer Limit (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={editForm.perTxnLimit}
+                    onChange={(event) =>
+                      updateEditForm("perTxnLimit", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={editErrors.perTxnLimit} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Daily Limit (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={editForm.dailyLimit}
+                    onChange={(event) =>
+                      updateEditForm("dailyLimit", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={editErrors.dailyLimit} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Monthly Limit (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={editForm.monthlyLimit}
+                    onChange={(event) =>
+                      updateEditForm("monthlyLimit", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={editErrors.monthlyLimit} />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Penalty Amount (Rs.)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0"
+                    type="number"
+                    value={editForm.penaltyAmount}
+                    onChange={(event) =>
+                      updateEditForm("penaltyAmount", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={editErrors.penaltyAmount} />
+                </label>
+
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Monthly OD Interest (%)<RequiredMark />
+                  </span>
+                  <input
+                    required
+                    min="0.01"
+                    step="0.01"
+                    type="number"
+                    value={editForm.interestRate}
+                    onChange={(event) =>
+                      updateEditForm("interestRate", event.target.value)
+                    }
+                    className="input-field"
+                    placeholder="1.5"
+                  />
+                  {editForm.interestRate && (
+                    <p className="mt-2 text-xs font-semibold text-blue-700">
+                      Saved as {formatMonthlyInterestRate(editForm.interestRate)}
+                    </p>
+                  )}
+                  <FieldError message={editErrors.interestRate} />
+                </label>
+
+                <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800 md:col-span-2">
+                  Fixed overdraft policy: minimum 1-day interest, clear before month-end,{" "}
+                  {GRACE_PERIOD_DAYS}-day grace window, {REVIEW_CYCLE.toLowerCase()} review.
+                </div>
+
+                <AccountTypeRulesEditor
+                  form={editForm}
+                  errors={editErrors}
+                  onChange={updateEditAccountRule}
+                />
+
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Eligibility
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={editForm.eligibility}
+                    onChange={(event) =>
+                      updateEditForm("eligibility", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={editErrors.eligibility} />
+                </label>
+
+                <label className="block md:col-span-2">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                    Review Notes
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={editForm.reviewNotes}
+                    onChange={(event) =>
+                      updateEditForm("reviewNotes", event.target.value)
+                    }
+                    className="input-field"
+                  />
+                  <FieldError message={editErrors.reviewNotes} />
+                </label>
+              </div>
+            </div>
+
+            {/* Form Actions Footer */}
+            <div className="border-t border-bank-card-border bg-white px-6 py-4 shrink-0">
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                >
+                  Save Changes
+                </button>
+              </div>
             </div>
           </form>
         </div>

@@ -20,7 +20,6 @@ const { drawLogo } = require('../utils/branding');
 const { writeSystemLog } = require('../utils/systemLog');
 const {
   createDirectUploadTarget,
-  uploadBuffer,
   uploadLocalFile,
 } = require('../utils/storageService');
 const {
@@ -1733,32 +1732,7 @@ const createLoan = async (req, res) => {
     );
   }
 
-  const documents = uploadedDocumentMetadata.length
-    ? uploadedDocumentMetadata.map(normalizeUploadedLoanDocument)
-    : await Promise.all(
-      (req.files || []).map(async (file, index) => {
-        const documentType =
-          String(documentTypes[index] || '').trim() || `Document ${index + 1}`;
-
-        const uploadResult = await uploadBuffer(
-          file.buffer,
-          file.originalname,
-          file.mimetype,
-          'loan-documents'
-        );
-
-        return {
-          documentType,
-          fileName: file.originalname,
-          storedFileName: uploadResult.storedFileName || '',
-          mimeType: file.mimetype,
-          size: file.size,
-          filePath: '',
-          fileUrl: uploadResult.fileUrl || '',
-          dataUrl: uploadResult.dataUrl || '',
-        };
-      })
-    );
+  const documents = uploadedDocumentMetadata.map(normalizeUploadedLoanDocument);
 
   const documentValidationError = validateLoanDocumentMetadata(documents);
 

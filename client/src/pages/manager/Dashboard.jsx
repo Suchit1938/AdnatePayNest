@@ -329,6 +329,8 @@ const formatDateTime = (value) => {
 };
 
 const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
+  const [activeTab, setActiveTab] = useState("overview");
+
   if (!loan) return null;
 
   const sanction = loan.sanctionLetter || {};
@@ -346,47 +348,60 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
     agreement.fileUrl,
     repaymentSchedule.fileUrl,
   ].filter(Boolean).length;
+
   const summaryCards = [
     {
       label: "Sanctioned Amount",
       value: formatCurrency(loan.amount),
       helper: `${loan.tenureMonths || 0} months / ${loan.annualInterestRate || 0}% p.a.`,
-      tone: "border-blue-100 bg-blue-50 text-blue-700",
+      tone: "border-blue-100 bg-gradient-to-br from-blue-50/50 to-white text-blue-800 shadow-sm",
+      icon: BadgeIndianRupee,
+      iconColor: "text-blue-600",
     },
     {
       label: "Outstanding Exposure",
       value: formatCurrency(outstandingExposure),
       helper: `${loan.remainingTenureMonths ?? 0} EMI(s) remaining`,
-      tone: "border-amber-100 bg-amber-50 text-amber-700",
+      tone: "border-amber-100 bg-gradient-to-br from-amber-50/50 to-white text-amber-800 shadow-sm",
+      icon: CreditCard,
+      iconColor: "text-amber-600",
     },
     {
-      label: "Next EMI",
+      label: "Next EMI Due",
       value: nextOpenEmi?.dueDate ? new Date(nextOpenEmi.dueDate).toLocaleDateString() : "Not set",
       helper: nextOpenEmi?.emiAmount ? formatCurrency(nextOpenEmi.emiAmount) : "No open EMI row",
-      tone: "border-emerald-100 bg-emerald-50 text-emerald-700",
+      tone: "border-emerald-100 bg-gradient-to-br from-emerald-50/50 to-white text-emerald-800 shadow-sm",
+      icon: CalendarClock,
+      iconColor: "text-emerald-600",
     },
     {
       label: "Eligibility Score",
       value: `${loan.eligibilityScore || 0}/100`,
       helper: loan.eligibilityRecommendation || getScoreReason(loan),
-      tone: `${scoreTone.bg} ${scoreTone.text} ${scoreTone.ring} ring-1`,
+      tone: `border-slate-200 bg-gradient-to-br ${scoreTone.bg}/30 to-white ${scoreTone.text} shadow-sm`,
+      icon: Gauge,
+      iconColor: scoreTone.text,
     },
   ];
-  const loanDetailRows = [
-    ["Loan Type", loan.loanTypeLabel],
-    ["EMI", formatCurrency(loan.emiAmount)],
-    ["Total Repayment", formatCurrency(loan.totalRepayment)],
-    ["Outstanding Principal", formatCurrency(loan.outstandingPrincipal ?? 0)],
-    ["Disbursement Account", loan.disbursementAccountNumber ? maskAccountNumber(loan.disbursementAccountNumber) : "Not set"],
-    ["Customer Classification", formatStatusLabel(loan.customerClassification || "not recorded")],
+
+  const profileDetails = [
+    { label: "Loan Product", value: loan.loanTypeLabel },
+    { label: "Sanctioned Amount", value: formatCurrency(loan.amount) },
+    { label: "Interest Rate", value: `${loan.annualInterestRate || 0}% p.a.` },
+    { label: "Installment (EMI)", value: formatCurrency(loan.emiAmount) },
+    { label: "Total Debt Obligation", value: formatCurrency(loan.totalRepayment) },
+    { label: "Outstanding Principal", value: formatCurrency(loan.outstandingPrincipal ?? 0) },
+    { label: "Disbursement Account", value: loan.disbursementAccountNumber ? maskAccountNumber(loan.disbursementAccountNumber) : "Not set" },
+    { label: "Classification", value: formatStatusLabel(loan.customerClassification || "not recorded") },
   ];
-  const lifecycleRows = [
-    ["Reviewed By", loan.reviewedBy || "Not recorded"],
-    ["Reviewed", formatDateTime(loan.reviewedAt)],
-    ["Disbursed", loan.disbursedAt ? formatDateTime(loan.disbursedAt) : "Not disbursed"],
-    ["Closed", loan.closedAt ? formatDateTime(loan.closedAt) : "Not closed"],
-    ["Documents Ready", `${readyDocumentCount}/3 generated`],
-    ["Overdue EMI Items", delinquentRows.length],
+
+  const lifecycleDetails = [
+    { label: "Underwriter / Reviewer", value: loan.reviewedBy || "Not recorded" },
+    { label: "Reviewed Date", value: formatDateTime(loan.reviewedAt) },
+    { label: "Disbursal Date", value: loan.disbursedAt ? formatDateTime(loan.disbursedAt) : "Not disbursed" },
+    { label: "Closed Date", value: loan.closedAt ? formatDateTime(loan.closedAt) : "Not closed" },
+    { label: "Generated Documents", value: `${readyDocumentCount}/3 generated` },
+    { label: "Delinquent EMI Items", value: delinquentRows.length, highlight: delinquentRows.length > 0 },
   ];
 
   return (
@@ -397,8 +412,9 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
         aria-label="Close loan details"
         onClick={onClose}
       />
-      <aside className="relative flex max-h-[calc(100vh-1.5rem)] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl sm:max-h-[calc(100vh-2.5rem)]">
-        <div className="border-b border-bank-card-border bg-white px-5 py-5">
+      <aside className="relative flex h-[80vh] min-h-[500px] max-h-[850px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl">
+        {/* Modal Header */}
+        <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0 border-l-4 border-bank-accent pl-4">
               <p className="text-xs font-black uppercase tracking-[0.14em] text-bank-eyebrow">
@@ -409,15 +425,15 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
               </h2>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
-                  {loan.customerCode || "Customer ID pending"}
+                  Code: {loan.customerCode || "Customer ID pending"}
                 </span>
-                <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
-                  {loan.id}
+                <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border font-mono">
+                  ID: {loan.id}
                 </span>
                 <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
                   {loan.loanTypeLabel || "Loan"}
                 </span>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${loanStatusStyles[loan.status] || loanStatusStyles.submitted}`}>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${loanStatusStyles[loan.status] || loanStatusStyles.submitted}`}>
                   {formatStatusLabel(loan.status)}
                 </span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone.bg} ${scoreTone.text} ring-1 ${scoreTone.ring}`}>
@@ -428,313 +444,415 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
             <button
               type="button"
               onClick={onClose}
-              className="btn-secondary shrink-0 justify-center px-4 py-2"
+              className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
             >
               <X size={17} />
               Close
             </button>
           </div>
+        </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {summaryCards.map((card) => (
-              <div key={card.label} className={`rounded-xl border p-4 ${card.tone}`}>
-                <p className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">{card.label}</p>
-                <p className="mt-2 break-words text-xl font-black leading-tight text-slate-950">{card.value}</p>
-                <p className="mt-1 line-clamp-2 text-xs font-semibold leading-5 text-slate-500">{card.helper}</p>
-              </div>
-            ))}
+        {/* Segmented Control Navigation */}
+        <div className="border-b border-bank-card-border bg-white px-6 py-4 flex shrink-0">
+          <div className="flex bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60 shadow-inner w-fit">
+            {[
+              { id: "overview", label: "Overview & Score", icon: Gauge },
+              { id: "documents", label: "Document Manager", icon: FileText },
+              { id: "schedule", label: "Payment Schedules", icon: CalendarClock }
+            ].map((tab) => {
+              const TabIcon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                    isActive
+                      ? "bg-white text-blue-700 shadow-sm ring-1 ring-black/5"
+                      : "text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  <TabIcon size={14} className={isActive ? "text-blue-600" : "text-slate-400"} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5">
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr_0.85fr]">
-            <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                  <BadgeIndianRupee size={20} />
-                </span>
-                <div>
-                  <p className="font-black text-slate-950">Loan Details</p>
-                  <p className="text-xs font-semibold text-slate-500">Terms, account, and repayment shape.</p>
-                </div>
+        {/* Modal Scrollable Content Container */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-6 bg-slate-50/50">
+          {activeTab === "overview" && (
+            <div className="space-y-6">
+              {/* Summary Cards Grid */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {summaryCards.map((card) => {
+                  const CardIcon = card.icon;
+                  return (
+                    <div key={card.label} className={`relative overflow-hidden rounded-xl border p-4 transition-all hover:shadow-sm duration-200 ${card.tone}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{card.label}</p>
+                          <p className="mt-2.5 break-words text-xl font-black leading-tight text-slate-900">{card.value}</p>
+                        </div>
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-black/5 ${card.iconColor}`}>
+                          <CardIcon size={18} />
+                        </span>
+                      </div>
+                      <p className="mt-3.5 line-clamp-1 text-xs font-semibold text-slate-500">{card.helper}</p>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {loanDetailRows.map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
-                    <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
-                    <p className="mt-1 break-words text-sm font-bold text-slate-950">{value || "Not set"}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
 
-            <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                  <CalendarClock size={20} />
-                </span>
-                <div>
-                  <p className="font-black text-slate-950">Lifecycle</p>
-                  <p className="text-xs font-semibold text-slate-500">Review, disbursal, and document state.</p>
-                </div>
-              </div>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {lifecycleRows.map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
-                    <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
-                    <p className="mt-1 break-words text-sm font-bold text-slate-950">{value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${scoreTone.bg} ${scoreTone.text}`}>
-                  <Gauge size={20} />
-                </span>
-                <div>
-                  <p className="font-black text-slate-950">Eligibility Score</p>
-                  <p className="text-xs font-semibold text-slate-500">Manager review signal.</p>
-                </div>
-              </div>
-              <div className="mt-5">
-                <div className="flex items-end justify-between gap-3">
-                  <p className={`text-4xl font-black ${scoreTone.text}`}>{loan.eligibilityScore || 0}/100</p>
-                  <p className="rounded-full bg-slate-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
-                    FOIR {loan.eligibilityDetails?.foir ?? "N/A"}%
-                  </p>
-                </div>
-                <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full ${scoreTone.bar}`}
-                    style={{ width: `${Math.max(4, Math.min(100, Number(loan.eligibilityScore || 0)))}%` }}
-                  />
-                </div>
-                <p className="mt-4 text-sm font-semibold leading-6 text-slate-600">{getScoreReason(loan)}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="font-black text-slate-950">Score Breakdown</p>
-                <p className="mt-1 text-sm font-semibold text-slate-500">Each score shows earned points against the active policy weight.</p>
-              </div>
-              <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600">
-                {Object.keys(componentScores).length} factors
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {Object.entries(componentScores).map(([key, value]) => {
-                const maxScore = Number(scoreWeights[key] || defaultLoanScoreWeights[key] || 0);
-                const percent = maxScore > 0 ? Math.round((Number(value || 0) / maxScore) * 100) : 0;
-
-                return (
-                  <div key={key} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <div className="flex items-start justify-between gap-3">
+              {/* Main Specification & Underwriting Split Layout */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.75fr_1.25fr]">
+                {/* Left Column: Loan profile & notes */}
+                <div className="space-y-6">
+                  <div className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm">
+                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3.5">
+                      <BadgeIndianRupee size={18} className="text-blue-600" />
+                      Loan Specifications & Lifecycle
+                    </h3>
+                    <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
                       <div>
-                        <p className="text-sm font-bold text-slate-950">{loanScoreLabels[key] || formatDetailLabel(key)}</p>
-                        <p className="mt-1 text-xs font-semibold text-slate-500">{loanScoreExplanations[key]}</p>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Financial Terms</h4>
+                        <div className="space-y-3">
+                          {profileDetails.map((item) => (
+                            <div key={item.label} className="flex justify-between items-center text-sm border-b border-slate-50 pb-2">
+                              <span className="font-semibold text-slate-500">{item.label}</span>
+                              <span className="font-bold text-slate-900">{item.value}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      <p className="shrink-0 rounded-full bg-white px-2.5 py-1 text-sm font-black text-slate-950">{value}/{maxScore}</p>
-                    </div>
-                    <div className="mt-4 flex items-center gap-3">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-white">
-                        <div className="h-full rounded-full bg-bank-accent" style={{ width: `${clampPercent(percent)}%` }} />
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Lifecycle & Compliance</h4>
+                        <div className="space-y-3">
+                          {lifecycleDetails.map((item) => (
+                            <div key={item.label} className="flex justify-between items-center text-sm border-b border-slate-50 pb-2">
+                              <span className="font-semibold text-slate-500">{item.label}</span>
+                              <span className={`font-bold ${item.highlight ? "text-red-600" : "text-slate-900"}`}>{item.value}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      <span className="text-xs font-black text-slate-500">{clampPercent(percent)}%</span>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
 
-          {(loan.purpose || loan.rejectionReason || loan.managerNote) && (
-            <div className="mt-5 rounded-xl border border-bank-card-border bg-white p-4">
-              <p className="font-bold text-slate-950">Notes</p>
-              {loan.purpose && (
-                <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
-                  Purpose: {loan.purpose}
-                </p>
-              )}
-              {(loan.rejectionReason || loan.managerNote) && (
-                <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
-                  Manager note: {loan.rejectionReason || loan.managerNote}
-                </p>
-              )}
+                  {/* Manager Notes Card */}
+                  {(loan.purpose || loan.rejectionReason || loan.managerNote) && (
+                    <div className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm">
+                      <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
+                        Reviewer & Underwriter Notes
+                      </h3>
+                      <div className="space-y-3">
+                        {loan.purpose && (
+                          <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                            <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">Stated Purpose of Loan</p>
+                            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-700">{loan.purpose}</p>
+                          </div>
+                        )}
+                        {(loan.rejectionReason || loan.managerNote) && (
+                          <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                            <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">Decision Remarks</p>
+                            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-700">{loan.rejectionReason || loan.managerNote}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column: Underwriting details */}
+                <div className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm h-fit">
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3.5">
+                    <Gauge size={18} className={scoreTone.text} />
+                    Underwriting Eligibility
+                  </h3>
+                  <div className="mt-4 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500">Total Eligibility Score</p>
+                      <p className={`text-4xl font-black mt-1 ${scoreTone.text}`}>{loan.eligibilityScore || 0}/100</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs font-semibold text-slate-500">FOIR Limit</p>
+                      <p className="text-lg font-black text-slate-800 mt-1">{loan.eligibilityDetails?.foir ?? "N/A"}%</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={`h-full rounded-full ${scoreTone.bar}`}
+                      style={{ width: `${Math.max(4, Math.min(100, Number(loan.eligibilityScore || 0)))}%` }}
+                    />
+                  </div>
+                  <p className="mt-3 text-xs font-semibold leading-relaxed text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100/50">
+                    {getScoreReason(loan)}
+                  </p>
+
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mt-6 mb-3">Score Metrics</h4>
+                  <div className="space-y-4">
+                    {Object.entries(componentScores).map(([key, value]) => {
+                      const maxScore = Number(scoreWeights[key] || defaultLoanScoreWeights[key] || 0);
+                      const percent = maxScore > 0 ? Math.round((Number(value || 0) / maxScore) * 100) : 0;
+
+                      return (
+                        <div key={key} className="text-xs">
+                          <div className="flex justify-between items-center font-bold text-slate-700 mb-1">
+                            <span>{loanScoreLabels[key] || formatDetailLabel(key)}</span>
+                            <span className="text-slate-900">{value} / {maxScore}</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-bank-accent"
+                              style={{ width: `${clampPercent(percent)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-            {[
-              ["Sanction Letter", sanction, "View Sanction PDF"],
-              ["Loan Agreement", agreement, "View Agreement PDF"],
-              ["Repayment Schedule", repaymentSchedule, "View Schedule PDF"],
-            ].map(([title, item, actionLabel]) => (
-              <div key={title} className="rounded-xl border border-bank-card-border bg-white p-4">
-                <p className="font-bold text-slate-950">{title}</p>
-                <div className="mt-3 space-y-2 text-sm">
-                  <p><span className="font-bold text-slate-500">Status:</span> {formatStatusLabel(item.status || "pending")}</p>
-                  <p><span className="font-bold text-slate-500">Generated:</span> {item.generatedAt ? formatDateTime(item.generatedAt) : "Not generated"}</p>
-                  <p><span className="font-bold text-slate-500">Available:</span> {item.fileUrl ? "Yes" : "No"}</p>
-                </div>
-                {item.fileUrl && (
-                  <a
-                    href={getUploadUrl(item.fileUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary mt-4 justify-center px-4 py-2 text-sm"
-                  >
-                    <FileText size={16} />
-                    {actionLabel}
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <div className="rounded-xl border border-bank-card-border bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-bold text-slate-950">Submitted Documents</p>
-                <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600">
-                  {documentCount} file(s)
-                </span>
-              </div>
-              <div className="mt-3 space-y-2">
-                {documentCount === 0 ? (
-                  <p className="text-sm font-semibold text-slate-500">No documents were attached.</p>
-                ) : (
-                  loan.documents.map((document) => (
-                    <div
-                      key={document.id}
-                      className="flex flex-col gap-2 rounded-lg bg-bank-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-bold text-slate-950">
-                          {document.documentType}
-                        </p>
-                        <p className="break-words text-xs font-semibold text-slate-500">
-                          {document.fileName} / {formatStatusLabel(document.reviewStatus || "pending")}
-                        </p>
-                      </div>
-                      <a
-                        href={document.fileUrl ? getUploadUrl(document.fileUrl) : document.dataUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-secondary justify-center px-3 py-2 text-xs"
-                      >
-                        View
-                      </a>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-bank-card-border bg-white p-4">
-              <p className="font-bold text-slate-950">Repayment History</p>
-              <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-100">
-                <table className="w-full min-w-[760px] text-left text-sm">
+          {activeTab === "documents" && (
+            <div className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3.5 mb-4">
+                <FileText size={18} className="text-blue-600" />
+                Loan Documentation Manager
+              </h3>
+              
+              <div className="overflow-x-auto rounded-xl border border-slate-100">
+                <table className="w-full text-left text-sm border-collapse">
                   <thead className="table-head">
                     <tr>
-                      <th className="px-3 py-2">Date</th>
-                      <th className="px-3 py-2">Type</th>
-                      <th className="px-3 py-2">Principal</th>
-                      <th className="px-3 py-2">Charge</th>
-                      <th className="px-3 py-2">Impact</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Receipt</th>
+                      <th className="px-4 py-3">Document Name / Source</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Compliance Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {(loan.repaymentHistory || []).length === 0 ? (
-                      <tr className="table-row">
-                        <td colSpan={7} className="px-3 py-3 text-sm font-semibold text-slate-500">
-                          No repayment activity yet.
+                  <tbody className="divide-y divide-slate-100">
+                    {/* Generated Bank Artifacts */}
+                    {[
+                      { name: "Sanction Letter", category: "System Generated", status: sanction.status || "pending", date: sanction.generatedAt, url: sanction.fileUrl },
+                      { name: "Loan Agreement", category: "System Generated", status: agreement.status || "pending", date: agreement.generatedAt, url: agreement.fileUrl },
+                      { name: "Repayment Schedule", category: "System Generated", status: repaymentSchedule.status || "pending", date: repaymentSchedule.generatedAt, url: repaymentSchedule.fileUrl },
+                    ].map((doc) => (
+                      <tr key={doc.name} className="hover:bg-slate-50/45 transition-colors">
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-slate-800">{doc.name}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            {doc.date ? `Generated: ${formatDateTime(doc.date)}` : "Not generated"}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-xs font-semibold text-slate-500">
+                          {doc.category}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            doc.status === "approved" || doc.status === "completed" || doc.status === "ready" || doc.status === "active"
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
+                              : doc.status === "pending"
+                                ? "bg-amber-50 text-amber-700 ring-1 ring-amber-100"
+                                : "bg-red-50 text-red-700 ring-1 ring-red-100"
+                          }`}>
+                            {doc.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {doc.url ? (
+                            <a
+                              href={getUploadUrl(doc.url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn-secondary inline-flex items-center gap-1 text-xs px-3 py-1.5 shadow-sm bg-white"
+                            >
+                              <FileText size={12} />
+                              Open PDF
+                            </a>
+                          ) : (
+                            <span className="text-xs font-semibold text-slate-400">Not Available</span>
+                          )}
                         </td>
                       </tr>
-                    ) : (
-                      loan.repaymentHistory.map((entry, index) => (
-                        <tr key={`${entry.transactionId || entry.paymentType}-${index}`} className="table-row">
-                          <td className="px-3 py-2">{entry.paidAt ? formatDateTime(entry.paidAt) : "Not set"}</td>
-                          <td className="px-3 py-2 font-bold">{formatStatusLabel(entry.paymentType)}</td>
-                          <td className="px-3 py-2">{formatCurrency(entry.amount)}</td>
-                          <td className="px-3 py-2">{formatCurrency(entry.partPaymentCharge || 0)}</td>
-                          <td className="px-3 py-2">
-                            {entry.repaymentImpact === "reduce_tenure"
-                              ? `${entry.previousRemainingTenure} to ${entry.revisedRemainingTenure} EMIs`
-                              : entry.repaymentImpact === "reduce_emi"
-                                ? `${formatCurrency(entry.previousEmiAmount)} to ${formatCurrency(entry.revisedEmiAmount)}`
-                                : "-"}
-                          </td>
-                          <td className="px-3 py-2">{formatStatusLabel(entry.status)}</td>
-                          <td className="px-3 py-2">
-                            {entry.receiptFileUrl ? (
-                              <a
-                                href={getUploadUrl(entry.receiptFileUrl)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="btn-secondary justify-center px-3 py-2 text-xs"
-                              >
-                                <FileText size={14} />
-                                View
-                              </a>
-                            ) : (
-                              <span className="text-slate-400">-</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
+                    ))}
+
+                    {/* Submitted Customer KYC Files */}
+                    {loan.documents && loan.documents.map((document) => (
+                      <tr key={document.id} className="hover:bg-slate-50/45 transition-colors">
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-slate-800">{document.documentType}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            File: {document.fileName}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-xs font-semibold text-slate-500">
+                          KYC / Underwriting
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            document.reviewStatus === "approved" || document.reviewStatus === "completed" || document.reviewStatus === "verified"
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
+                              : document.reviewStatus === "pending"
+                                ? "bg-amber-50 text-amber-700 ring-1 ring-amber-100"
+                                : "bg-red-50 text-red-700 ring-1 ring-red-100"
+                          }`}>
+                            {document.reviewStatus || "pending"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <a
+                            href={document.fileUrl ? getUploadUrl(document.fileUrl) : document.dataUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-secondary inline-flex items-center gap-1 text-xs px-3 py-1.5 shadow-sm bg-white"
+                          >
+                            View File
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+
+                    {documentCount === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-6 text-center text-xs font-semibold text-slate-400 bg-slate-50/30">
+                          No supporting KYC documents attached.
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </div>
-          </div>
+          )}
 
-          <div className="mt-5 rounded-xl border border-bank-card-border bg-white p-4">
-            <p className="font-bold text-slate-950">Amortization Schedule</p>
-            <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-slate-100">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="table-head">
-                  <tr>
-                    <th className="px-3 py-2">EMI No.</th>
-                    <th className="px-3 py-2">Due Date</th>
-                    <th className="px-3 py-2">Amount</th>
-                    <th className="px-3 py-2">Principal</th>
-                    <th className="px-3 py-2">Interest</th>
-                    <th className="px-3 py-2">Penalty</th>
-                    <th className="px-3 py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(loan.amortizationSchedule || []).length === 0 ? (
-                    <tr className="table-row">
-                      <td colSpan={7} className="px-3 py-3 text-sm font-semibold text-slate-500">
-                        No amortization schedule available.
-                      </td>
-                    </tr>
-                  ) : (
-                    loan.amortizationSchedule.map((row) => (
-                      <tr key={row.emiNumber} className="table-row">
-                        <td className="px-3 py-2 font-bold">{row.emiNumber}</td>
-                        <td className="px-3 py-2">{row.dueDate ? new Date(row.dueDate).toLocaleDateString() : "Not set"}</td>
-                        <td className="px-3 py-2">{formatCurrency(row.emiAmount)}</td>
-                        <td className="px-3 py-2">{formatCurrency(row.principalComponent)}</td>
-                        <td className="px-3 py-2">{formatCurrency(row.interestComponent)}</td>
-                        <td className="px-3 py-2">{formatCurrency(row.penaltyAmount || 0)}</td>
-                        <td className="px-3 py-2">{formatStatusLabel(row.status)}</td>
+          {activeTab === "schedule" && (
+            <div className="space-y-6">
+              {/* Repayment History */}
+              <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
+                <p className="font-black text-slate-950">Repayment Activity Logs</p>
+                <p className="text-xs font-semibold text-slate-500 mt-1">Audit log of principal payments, interest charges, and tenure/EMI adjustments.</p>
+                <div className="mt-4 overflow-x-auto rounded-xl border border-slate-100">
+                  <table className="w-full min-w-[760px] text-left text-sm border-collapse">
+                    <thead className="table-head">
+                      <tr>
+                        <th className="px-4 py-3">Date</th>
+                        <th className="px-4 py-3">Type</th>
+                        <th className="px-4 py-3">Principal (₹)</th>
+                        <th className="px-4 py-3">Charge (₹)</th>
+                        <th className="px-4 py-3">Impact</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-right">Receipt</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {(loan.repaymentHistory || []).length === 0 ? (
+                        <tr className="table-row">
+                          <td colSpan={7} className="px-4 py-6 text-center text-sm font-semibold text-slate-400 bg-slate-50/50">
+                            No repayment activity yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        loan.repaymentHistory.map((entry, index) => (
+                          <tr key={`${entry.transactionId || entry.paymentType}-${index}`} className="table-row">
+                            <td className="px-4 py-3 text-xs font-semibold text-slate-700">{entry.paidAt ? formatDateTime(entry.paidAt) : "Not set"}</td>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-900 capitalize">{formatStatusLabel(entry.paymentType)}</td>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-900">{formatCurrency(entry.amount)}</td>
+                            <td className="px-4 py-3 text-xs font-semibold text-slate-500">{formatCurrency(entry.partPaymentCharge || 0)}</td>
+                            <td className="px-4 py-3 text-xs font-semibold text-slate-500">
+                              {entry.repaymentImpact === "reduce_tenure"
+                                ? `${entry.previousRemainingTenure} to ${entry.revisedRemainingTenure} EMIs`
+                                : entry.repaymentImpact === "reduce_emi"
+                                  ? `${formatCurrency(entry.previousEmiAmount)} to ${formatCurrency(entry.revisedEmiAmount)}`
+                                  : "-"}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                entry.status === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                              }`}>
+                                {formatStatusLabel(entry.status)}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {entry.receiptFileUrl ? (
+                                <a
+                                  href={getUploadUrl(entry.receiptFileUrl)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn-secondary inline-flex items-center gap-1 justify-center px-3 py-1.5 text-xs shadow-sm bg-white"
+                                >
+                                  <FileText size={13} />
+                                  View
+                                </a>
+                              ) : (
+                                <span className="text-xs text-slate-400">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Amortization Schedule */}
+              <div className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm">
+                <p className="font-black text-slate-950">Amortization & Installment Schedule</p>
+                <p className="text-xs font-semibold text-slate-500 mt-1">Calendar breakdown of upcoming EMIs, split between principal, interest, and unpaid penalties.</p>
+                <div className="mt-4 overflow-x-auto rounded-xl border border-slate-100">
+                  <table className="w-full min-w-[760px] text-left text-sm border-collapse">
+                    <thead className="table-head">
+                      <tr>
+                        <th className="px-4 py-3">EMI No.</th>
+                        <th className="px-4 py-3">Due Date</th>
+                        <th className="px-4 py-3">Amount (₹)</th>
+                        <th className="px-4 py-3">Principal (₹)</th>
+                        <th className="px-4 py-3">Interest (₹)</th>
+                        <th className="px-4 py-3">Penalty (₹)</th>
+                        <th className="px-4 py-3 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(loan.amortizationSchedule || []).length === 0 ? (
+                        <tr className="table-row">
+                          <td colSpan={7} className="px-4 py-6 text-center text-sm font-semibold text-slate-400 bg-slate-50/50">
+                            No amortization schedule available.
+                          </td>
+                        </tr>
+                      ) : (
+                        loan.amortizationSchedule.map((row) => (
+                          <tr key={row.emiNumber} className="table-row hover:bg-slate-50/40">
+                            <td className="px-4 py-3 text-xs font-black text-slate-700">Installment #{row.emiNumber}</td>
+                            <td className="px-4 py-3 text-xs font-semibold text-slate-600">{row.dueDate ? new Date(row.dueDate).toLocaleDateString() : "Not set"}</td>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-900">{formatCurrency(row.emiAmount)}</td>
+                            <td className="px-4 py-3 text-xs font-semibold text-slate-600">{formatCurrency(row.principalComponent)}</td>
+                            <td className="px-4 py-3 text-xs font-semibold text-slate-600">{formatCurrency(row.interestComponent)}</td>
+                            <td className="px-4 py-3 text-xs font-semibold text-red-600">{formatCurrency(row.penaltyAmount || 0)}</td>
+                            <td className="px-4 py-3 text-right">
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                row.status === "paid"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : row.status === "unpaid"
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-red-50 text-red-700"
+                              }`}>
+                                {formatStatusLabel(row.status)}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </aside>
     </div>
@@ -1039,7 +1157,12 @@ function ManagerDashboard() {
           !Number.isNaN(nextDueDate.getTime()) &&
           nextDueDate <= nextWeek;
         const outstandingExposure = getLoanOutstandingExposure(loan);
-        const paidAmount = Math.max(0, Number(loan.totalRepayment || 0) - outstandingExposure);
+        const remainingInterest = Number(loan.remainingInterest || 0);
+        const outstandingPrincipal = Number(loan.outstandingPrincipal || 0);
+        const paidAmount = Math.max(
+          0,
+          Number(loan.totalRepayment || 0) - (outstandingPrincipal + remainingInterest)
+        );
         const paidPercent =
           Number(loan.totalRepayment || 0) > 0
             ? clampPercent((paidAmount / Number(loan.totalRepayment || 0)) * 100)
@@ -3840,7 +3963,7 @@ function ManagerDashboard() {
                                     <a
                                       href={
                                         document.fileUrl
-                                          ? `${api.defaults.baseURL.replace(/\/api$/, "")}${document.fileUrl}`
+                                          ? getUploadUrl(document.fileUrl)
                                           : document.dataUrl
                                       }
                                       target="_blank"
@@ -4352,342 +4475,87 @@ function ManagerDashboard() {
         {loanPortfolioRows.length === 0 ? (
           <EmptyState message="No loans match the selected portfolio filters." />
         ) : (
-          <div className="space-y-3">
-            {loanPortfolioPagination.pageRows.map((portfolioRow) => {
-              const { loan } = portfolioRow;
-              const isExpanded = false;
-              const sanction = loan.sanctionLetter || {};
-              const agreement = loan.loanAgreement || {};
-              const repaymentSchedule = loan.repaymentScheduleDocument || {};
-              const documentCount = portfolioRow.documentCount;
-
-              return (
-                <article
-                  key={loan.id}
-                  className="overflow-hidden rounded-xl border border-bank-card-border bg-white shadow-sm"
-                >
-                  <div className="grid grid-cols-1 gap-4 p-4 xl:grid-cols-[1.25fr_1fr_1fr_0.9fr_auto] xl:items-center">
-                    <div className="min-w-0 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${portfolioRow.attention.tone}`}>
-                          {portfolioRow.attention.label}
-                        </span>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${loanStatusStyles[loan.status] || loanStatusStyles.submitted}`}>
-                          {formatStatusLabel(loan.status)}
-                        </span>
-                      </div>
-                      <p className="break-words text-lg font-black text-slate-950">
-                        {loan.customerName || "Customer"}
-                      </p>
-                      <p className="text-sm font-semibold text-slate-500">
-                        {loan.customerCode || "Customer ID pending"} / {loan.id}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Loan Terms</p>
-                      <p className="mt-1 font-bold text-slate-950">
-                        {loan.loanTypeLabel} / {formatCurrency(loan.amount)}
-                      </p>
-                      <p className="mt-1 text-xs font-semibold text-slate-500">
-                        EMI {formatCurrency(loan.emiAmount)} / {loan.annualInterestRate}% p.a.
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Exposure</p>
-                      <p className="mt-1 font-bold text-slate-950">
-                        {formatCurrency(portfolioRow.outstandingExposure)}
-                      </p>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full bg-bank-accent"
-                          style={{ width: `${portfolioRow.paidPercent}%` }}
-                        />
-                      </div>
-                      <p className="mt-1 text-xs font-semibold text-slate-500">{portfolioRow.paidPercent}% repaid</p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-1">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Next Due</p>
-                        <p className="mt-1 font-bold text-slate-950">{portfolioRow.nextDueLabel}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Docs</p>
-                        <p className="mt-1 font-bold text-slate-950">{portfolioRow.readyDocumentCount}/3 ready</p>
-                        <p className="mt-1 text-xs font-semibold text-slate-500">{documentCount} uploaded</p>
-                      </div>
-                      {portfolioRow.delinquentRows.length > 0 && (
-                        <div>
-                          <p className="text-xs font-bold uppercase tracking-[0.12em] text-red-500">Overdue</p>
-                          <p className="mt-1 font-bold text-red-700">{formatCurrency(portfolioRow.delinquentAmount)}</p>
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setExpandedPortfolioLoanId(loan.id)}
-                      className="btn-secondary justify-center whitespace-nowrap px-4 py-2"
-                    >
-                      View Details
-                    </button>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="border-t border-bank-card-border bg-slate-50/70 p-4">
-                      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Loan Details</p>
-                          <div className="mt-3 space-y-2 text-sm">
-                            <p><span className="font-bold text-slate-500">Type:</span> {loan.loanTypeLabel}</p>
-                            <p><span className="font-bold text-slate-500">Amount:</span> {formatCurrency(loan.amount)}</p>
-                            <p><span className="font-bold text-slate-500">Tenure:</span> {loan.tenureMonths} months</p>
-                            <p><span className="font-bold text-slate-500">EMIs Remaining:</span> {loan.remainingTenureMonths ?? 0}</p>
-                            <p><span className="font-bold text-slate-500">EMI:</span> {formatCurrency(loan.emiAmount)}</p>
-                            <p><span className="font-bold text-slate-500">Total Repayment:</span> {formatCurrency(loan.totalRepayment)}</p>
-                            <p><span className="font-bold text-slate-500">Outstanding:</span> {formatCurrency(loan.outstandingPrincipal ?? 0)}</p>
+          <div className="space-y-4">
+            <div className="table-shell">
+              <table className="w-full min-w-[900px] table-auto text-left border-collapse">
+                <thead className="table-head">
+                  <tr>
+                    <th className="px-6 py-4 font-bold">Customer & ID</th>
+                    <th className="px-6 py-4 font-bold">Loan Terms</th>
+                    <th className="px-6 py-4 font-bold">Repayment & Exposure</th>
+                    <th className="px-6 py-4 font-bold">Status</th>
+                    <th className="px-6 py-4 font-bold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-bank-card-border">
+                  {loanPortfolioPagination.pageRows.map((portfolioRow) => {
+                    const { loan } = portfolioRow;
+                    return (
+                      <tr key={loan.id} className="table-row align-middle hover:bg-slate-50/80 transition-colors">
+                        <td className="px-6 py-4">
+                          <p className="font-bold text-slate-900 leading-snug">{loan.customerName || "Customer"}</p>
+                          <div className="mt-1 flex items-center gap-2 text-xs font-semibold text-slate-500">
+                            <span>Code: {loan.customerCode || "N/A"}</span>
+                            <span className="text-slate-300">|</span>
+                            <span className="font-mono text-[10px]">ID: {loan.id}</span>
                           </div>
-                        </div>
-
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Lifecycle</p>
-                          <div className="mt-3 space-y-2 text-sm">
-                            <p><span className="font-bold text-slate-500">Reviewed By:</span> {loan.reviewedBy || "Not recorded"}</p>
-                            <p><span className="font-bold text-slate-500">Reviewed:</span> {formatDateTime(loan.reviewedAt)}</p>
-                            <p><span className="font-bold text-slate-500">Disbursed:</span> {loan.disbursedAt ? formatDateTime(loan.disbursedAt) : "Not disbursed"}</p>
-                            <p><span className="font-bold text-slate-500">Closed:</span> {loan.closedAt ? formatDateTime(loan.closedAt) : "Not closed"}</p>
-                            <p><span className="font-bold text-slate-500">Score:</span> {loan.eligibilityScore}/100</p>
-                            <p><span className="font-bold text-slate-500">Recommendation:</span> {loan.eligibilityRecommendation || "Not recorded"}</p>
+                          {portfolioRow.delinquentRows.length > 0 && (
+                            <div className="mt-1.5">
+                              <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-100">
+                                Overdue: {formatCurrency(portfolioRow.delinquentAmount)}
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <p className="font-bold text-slate-900">{loan.loanTypeLabel}</p>
+                          <p className="text-sm font-semibold text-slate-700 mt-0.5">
+                            {formatCurrency(loan.amount)}
+                          </p>
+                          <p className="text-xs font-semibold text-slate-400 mt-0.5">
+                            {loan.tenureMonths || 0}m @ {loan.annualInterestRate || 0}% p.a.
+                          </p>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600 mb-1.5">
+                            <span>{portfolioRow.paidPercent}% repaid</span>
+                            <span className="font-bold text-slate-900">Exp: {formatCurrency(portfolioRow.outstandingExposure)}</span>
                           </div>
-                        </div>
-
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Sanction Letter</p>
-                          <div className="mt-3 space-y-2 text-sm">
-                            <p><span className="font-bold text-slate-500">Status:</span> {formatStatusLabel(sanction.status || "pending")}</p>
-                            <p><span className="font-bold text-slate-500">Generated:</span> {sanction.generatedAt ? formatDateTime(sanction.generatedAt) : "Not generated"}</p>
-                            <p><span className="font-bold text-slate-500">Available:</span> {sanction.fileUrl ? "Yes" : "No"}</p>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-bank-accent transition-all duration-500"
+                              style={{ width: `${portfolioRow.paidPercent}%` }}
+                            />
                           </div>
-                          {sanction.fileUrl && (
-                            <a
-                              href={getUploadUrl(sanction.fileUrl)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-secondary mt-4 justify-center px-4 py-2 text-sm"
-                            >
-                              <FileText size={16} />
-                              View Sanction PDF
-                            </a>
-                          )}
-                        </div>
-
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Loan Agreement</p>
-                          <div className="mt-3 space-y-2 text-sm">
-                            <p><span className="font-bold text-slate-500">Status:</span> {formatStatusLabel(agreement.status || "pending")}</p>
-                            <p><span className="font-bold text-slate-500">Generated:</span> {agreement.generatedAt ? formatDateTime(agreement.generatedAt) : "Not generated"}</p>
-                            <p><span className="font-bold text-slate-500">Available:</span> {agreement.fileUrl ? "Yes" : "No"}</p>
-                          </div>
-                          {agreement.fileUrl && (
-                            <a
-                              href={getUploadUrl(agreement.fileUrl)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-secondary mt-4 justify-center px-4 py-2 text-sm"
-                            >
-                              <FileText size={16} />
-                              View Agreement PDF
-                            </a>
-                          )}
-                        </div>
-
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Repayment Schedule</p>
-                          <div className="mt-3 space-y-2 text-sm">
-                            <p><span className="font-bold text-slate-500">Status:</span> {formatStatusLabel(repaymentSchedule.status || "pending")}</p>
-                            <p><span className="font-bold text-slate-500">Generated:</span> {repaymentSchedule.generatedAt ? formatDateTime(repaymentSchedule.generatedAt) : "Not generated"}</p>
-                            <p><span className="font-bold text-slate-500">Email:</span> {repaymentSchedule.emailStatus || "Not sent"}</p>
-                          </div>
-                          {repaymentSchedule.fileUrl && (
-                            <a
-                              href={getUploadUrl(repaymentSchedule.fileUrl)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-secondary mt-4 justify-center px-4 py-2 text-sm"
-                            >
-                              <FileText size={16} />
-                              View Schedule PDF
-                            </a>
-                          )}
-                        </div>
-                      </div>
-
-                      {(loan.purpose || loan.rejectionReason || loan.managerNote) && (
-                        <div className="mt-4 rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Notes</p>
-                          {loan.purpose && (
-                            <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
-                              Purpose: {loan.purpose}
-                            </p>
-                          )}
-                          {(loan.rejectionReason || loan.managerNote) && (
-                            <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
-                              Manager note: {loan.rejectionReason || loan.managerNote}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="font-bold text-slate-950">Submitted Documents</p>
-                            <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600">
-                              {documentCount} file(s)
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col gap-1 items-start">
+                            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${loanStatusStyles[loan.status] || loanStatusStyles.submitted}`}>
+                              {formatStatusLabel(loan.status)}
                             </span>
-                          </div>
-                          <div className="mt-3 space-y-2">
-                            {documentCount === 0 ? (
-                              <p className="text-sm font-semibold text-slate-500">No documents were attached.</p>
-                            ) : (
-                              loan.documents.map((document) => (
-                                <div
-                                  key={document.id}
-                                  className="flex flex-col gap-2 rounded-lg bg-bank-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
-                                >
-                                  <div className="min-w-0">
-                                    <p className="break-words text-sm font-bold text-slate-950">
-                                      {document.documentType}
-                                    </p>
-                                    <p className="break-words text-xs font-semibold text-slate-500">
-                                      {document.fileName} / {formatStatusLabel(document.reviewStatus || "pending")}
-                                    </p>
-                                  </div>
-                                  <a
-                                    href={
-                                      document.fileUrl
-                                        ? getUploadUrl(document.fileUrl)
-                                        : document.dataUrl
-                                    }
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="btn-secondary justify-center px-3 py-2 text-xs"
-                                  >
-                                    View
-                                  </a>
-                                </div>
-                              ))
+                            {portfolioRow.attention.label && portfolioRow.attention.label !== "On track" && (
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${portfolioRow.attention.tone}`}>
+                                {portfolioRow.attention.label}
+                              </span>
                             )}
                           </div>
-                        </div>
-
-                        <div className="rounded-xl border border-bank-card-border bg-white p-4">
-                          <p className="font-bold text-slate-950">Repayment History</p>
-                          <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-100">
-                            <table className="w-full min-w-[760px] text-left text-sm">
-                              <thead className="table-head">
-                                <tr>
-                                  <th className="px-3 py-2">Date</th>
-                                  <th className="px-3 py-2">Type</th>
-                                  <th className="px-3 py-2">Principal (₹)</th>
-                                  <th className="px-3 py-2">Charge (₹)</th>
-                                  <th className="px-3 py-2">Impact</th>
-                                  <th className="px-3 py-2">Status</th>
-                                  <th className="px-3 py-2">Receipt</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(loan.repaymentHistory || []).length === 0 ? (
-                                  <tr className="table-row">
-                                    <td colSpan={7} className="px-3 py-3 text-sm font-semibold text-slate-500">
-                                      No repayment activity yet.
-                                    </td>
-                                  </tr>
-                                ) : (
-                                  loan.repaymentHistory.map((entry, index) => (
-                                    <tr key={`${entry.transactionId || entry.paymentType}-${index}`} className="table-row">
-                                      <td className="px-3 py-2">{entry.paidAt ? formatDateTime(entry.paidAt) : "Not set"}</td>
-                                      <td className="px-3 py-2 font-bold">{formatStatusLabel(entry.paymentType)}</td>
-                                      <td className="px-3 py-2">{formatCurrency(entry.amount)}</td>
-                                      <td className="px-3 py-2">{formatCurrency(entry.partPaymentCharge || 0)}</td>
-                                      <td className="px-3 py-2">
-                                        {entry.repaymentImpact === "reduce_tenure"
-                                          ? `${entry.previousRemainingTenure} to ${entry.revisedRemainingTenure} EMIs`
-                                          : entry.repaymentImpact === "reduce_emi"
-                                            ? `${formatCurrency(entry.previousEmiAmount)} to ${formatCurrency(entry.revisedEmiAmount)}`
-                                            : "-"}
-                                      </td>
-                                      <td className="px-3 py-2">{formatStatusLabel(entry.status)}</td>
-                                      <td className="px-3 py-2">
-                                        {entry.receiptFileUrl ? (
-                                          <a
-                                            href={getUploadUrl(entry.receiptFileUrl)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="btn-secondary justify-center px-3 py-2 text-xs"
-                                          >
-                                            <FileText size={14} />
-                                            View
-                                          </a>
-                                        ) : (
-                                          <span className="text-slate-400">-</span>
-                                        )}
-                                      </td>
-                                    </tr>
-                                  ))
-                                )}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 rounded-xl border border-bank-card-border bg-white p-4">
-                        <p className="font-bold text-slate-950">Amortization Schedule</p>
-                        <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-slate-100">
-                          <table className="w-full min-w-[760px] text-left text-sm">
-                            <thead className="table-head">
-                              <tr>
-                                <th className="px-3 py-2">EMI No.</th>
-                                <th className="px-3 py-2">Due Date</th>
-                                <th className="px-3 py-2">Amount (₹)</th>
-                                <th className="px-3 py-2">Principal (₹)</th>
-                                <th className="px-3 py-2">Interest (₹)</th>
-                                <th className="px-3 py-2">Penalty (₹)</th>
-                                <th className="px-3 py-2">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {(loan.amortizationSchedule || []).length === 0 ? (
-                                <tr className="table-row">
-                                  <td colSpan={7} className="px-3 py-3 text-sm font-semibold text-slate-500">
-                                    No amortization schedule available.
-                                  </td>
-                                </tr>
-                              ) : (
-                                loan.amortizationSchedule.map((row) => (
-                                  <tr key={row.emiNumber} className="table-row">
-                                    <td className="px-3 py-2 font-bold">{row.emiNumber}</td>
-                                    <td className="px-3 py-2">{row.dueDate ? new Date(row.dueDate).toLocaleDateString() : "Not set"}</td>
-                                    <td className="px-3 py-2">{formatCurrency(row.emiAmount)}</td>
-                                    <td className="px-3 py-2">{formatCurrency(row.principalComponent)}</td>
-                                    <td className="px-3 py-2">{formatCurrency(row.interestComponent)}</td>
-                                    <td className="px-3 py-2">{formatCurrency(row.penaltyAmount || 0)}</td>
-                                    <td className="px-3 py-2">{formatStatusLabel(row.status)}</td>
-                                  </tr>
-                                ))
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedPortfolioLoanId(loan.id)}
+                            className="btn-secondary inline-flex items-center gap-1.5 text-xs px-3.5 py-2 cursor-pointer shadow-sm hover:border-bank-accent hover:text-bank-accent"
+                          >
+                            View Details
+                            <ChevronRight size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <TablePagination {...loanPortfolioPagination} />
           </div>
         )}
@@ -5115,6 +4983,7 @@ function ManagerDashboard() {
         {contentBySection[activeSection] ?? contentBySection.dashboard}
 
         <PortfolioLoanDetailsDrawer
+          key={selectedPortfolioLoan?.id || "empty"}
           loan={selectedPortfolioLoan}
           onClose={() => setExpandedPortfolioLoanId("")}
         />

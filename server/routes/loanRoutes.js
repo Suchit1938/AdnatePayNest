@@ -15,13 +15,12 @@ const {
 } = require('../controllers/loanController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/roleMiddleware');
-const { uploadLoanDocuments } = require('../middleware/uploadMiddleware');
 
 const router = express.Router();
 
 router.get('/', protect, authorize('customer', 'manager', 'admin'), getLoans);
 router.post('/document-upload-target', protect, authorize('customer'), createLoanDocumentUploadTarget);
-router.post('/', protect, authorize('customer'), uploadLoanDocuments.array('documents', 8), createLoan);
+router.post('/', protect, authorize('customer'), createLoan);
 router.post('/process-due-emis', protect, authorize('manager', 'admin'), processDueEmis);
 router.post('/process-monthly-repayments', protect, authorize('manager', 'admin'), processMonthlyRepayments);
 router.patch('/:id/review', protect, authorize('manager'), reviewLoan);

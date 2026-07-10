@@ -936,41 +936,22 @@ const Loans = () => {
         supportingDetails: JSON.stringify(supportingDetails[form.loanType] || {}),
       };
       const directUploadedDocuments = [];
-      let shouldUseMultipartFallback = false;
 
       for (const document of documents) {
         const uploadedDocument = await uploadLoanDocumentDirectly(document);
 
         if (!uploadedDocument) {
-          shouldUseMultipartFallback = true;
-          break;
+          throw new Error(`Unable to upload ${document.documentType || "document"}`);
         }
 
         directUploadedDocuments.push(uploadedDocument);
       }
 
-      const { data } = shouldUseMultipartFallback
-        ? await (() => {
-          const payload = new FormData();
-
-          Object.entries(basePayload).forEach(([key, value]) => {
-            payload.append(key, value ?? "");
-          });
-          payload.append(
-            "documentTypes",
-            JSON.stringify(documents.map((document) => document.documentType))
-          );
-          documents.forEach((document) => {
-            payload.append("documents", document.file);
-          });
-
-          return api.post("/loans", payload);
-        })()
-        : await api.post("/loans", {
-          ...basePayload,
-          documentTypes: directUploadedDocuments.map((document) => document.documentType),
-          documents: directUploadedDocuments,
-        });
+      const { data } = await api.post("/loans", {
+        ...basePayload,
+        documentTypes: directUploadedDocuments.map((document) => document.documentType),
+        documents: directUploadedDocuments,
+      });
 
       toast.success(data.message || "Loan application submitted.");
       showEmailDeliveryToast(toast, data.email, "Loan application email sent to your registered email.");

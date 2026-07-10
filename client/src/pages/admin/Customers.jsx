@@ -12,6 +12,7 @@ import {
   UserPlus,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 
 import api from "../../api/axios";
@@ -1384,7 +1385,7 @@ const Customers = ({ managementMode = "users" }) => {
 
             <div className="mt-6 space-y-6">
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-400">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
                   Identity
                 </h3>
                 <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -1465,7 +1466,7 @@ const Customers = ({ managementMode = "users" }) => {
               </div>
 
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-400">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
                   {isCustomerRole ? "KYC" : "KYC & Assignment"}
                 </h3>
                 <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -1589,7 +1590,7 @@ const Customers = ({ managementMode = "users" }) => {
               {isCustomerRole && (
                 <>
                   <div>
-                    <h3 className="text-sm font-bold uppercase tracking-wide text-slate-400">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
                       Bank Account Setup
                     </h3>
                     <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -2091,155 +2092,181 @@ const Customers = ({ managementMode = "users" }) => {
         </section>
 
         {accountDetailsReview && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
-            <div className="w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="border-b border-slate-100 px-6 py-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex min-w-0 items-start gap-4">
-                    <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-                      <Wallet size={24} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-                        Customer Accounts
-                      </p>
-                      <h2 className="mt-1 text-2xl font-bold text-slate-950">
-                        {accountDetailsReview.customer.name}
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {accountDetailsReview.customer.customerId} / {accountDetailsReview.customer.email}
-                      </p>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="absolute inset-0 cursor-default"
+              aria-label="Close accounts details"
+              onClick={() => setAccountDetailsReview(null)}
+            />
+            <aside className="relative flex h-[80vh] min-h-[500px] max-h-[800px] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl">
+              {/* Modal Header */}
+              <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 border-l-4 border-emerald-500 pl-4">
+                    <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-700">
+                      Customer Accounts Summary
+                    </p>
+                    <h2 className="mt-2 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
+                      {accountDetailsReview.customer.name}
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
+                        Customer ID: {accountDetailsReview.customer.customerId}
+                      </span>
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border font-mono">
+                        {accountDetailsReview.customer.email}
+                      </span>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAccountDetailsReview(null)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                    className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
                   >
+                    <X size={17} />
                     Close
                   </button>
                 </div>
               </div>
 
-              <div className="max-h-[75vh] overflow-y-auto px-6 py-5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-xl border border-bank-card-border bg-bank-surface p-4">
-                    <Wallet size={18} className="text-blue-600" />
-                    <p className="mt-3 text-xs font-bold uppercase text-slate-500">
-                      Total Balance
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-slate-950">
+              {/* Modal Scrollable Content Container */}
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 bg-slate-50/50 space-y-6">
+                {/* Summary Metrics Grid */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/50 to-white p-4 shadow-sm text-blue-900">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">Total Balance</p>
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-black/5 text-blue-600">
+                        <Wallet size={14} />
+                      </span>
+                    </div>
+                    <p className="mt-3 break-words text-lg font-black text-slate-900">
                       {formatCurrency(accountDetailsReview.summary.balance)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-bank-card-border bg-bank-surface p-4">
-                    <CreditCard size={18} className="text-emerald-600" />
-                    <p className="mt-3 text-xs font-bold uppercase text-slate-500">
-                      Overdraft Limit
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-slate-950">
+
+                  <div className="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/50 to-white p-4 shadow-sm text-emerald-900">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">Overdraft Limit</p>
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-black/5 text-emerald-600">
+                        <CreditCard size={14} />
+                      </span>
+                    </div>
+                    <p className="mt-3 break-words text-lg font-black text-slate-900">
                       {formatCurrency(accountDetailsReview.summary.overdraftLimit)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-bank-card-border bg-bank-surface p-4">
-                    <AlertTriangle size={18} className="text-amber-600" />
-                    <p className="mt-3 text-xs font-bold uppercase text-slate-500">
-                      Overdraft Used
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-slate-950">
+
+                  <div className="rounded-xl border border-amber-100 bg-gradient-to-br from-amber-50/50 to-white p-4 shadow-sm text-amber-900">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">Overdraft Used</p>
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-black/5 text-amber-600">
+                        <AlertTriangle size={14} />
+                      </span>
+                    </div>
+                    <p className="mt-3 break-words text-lg font-black text-slate-900">
                       {formatCurrency(accountDetailsReview.summary.overdraftUsed)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-bank-card-border bg-bank-surface p-4">
-                    <Users size={18} className="text-violet-600" />
-                    <p className="mt-3 text-xs font-bold uppercase text-slate-500">
-                      Accounts
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-slate-950">
-                      {accountDetailsReview.summary.accounts.length}
+
+                  <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-sm text-slate-900">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">Accounts</p>
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-black/5 text-slate-600">
+                        <Users size={14} />
+                      </span>
+                    </div>
+                    <p className="mt-3 break-words text-lg font-black text-slate-900">
+                      {accountDetailsReview.summary.accounts.length} Active
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-5 space-y-3">
-                  {accountDetailsReview.summary.accounts.length === 0 && (
-                    <div className="empty-state">
+                {/* Accounts Card List */}
+                <div className="space-y-4">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">Account Detail Records</h3>
+                  {accountDetailsReview.summary.accounts.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm font-semibold text-slate-500">
                       No account details are linked to this customer yet.
                     </div>
-                  )}
-                  {accountDetailsReview.summary.accounts.map((account) => (
-                    <section
-                      key={account.accountNumber || account.accountType}
-                      className="rounded-xl border border-bank-card-border bg-white p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <h3 className="text-lg font-bold text-slate-950">
-                            {account.accountType || "Account"}
-                          </h3>
-                          <p className="mt-1 text-sm text-slate-500">
-                            {maskAccountNumber(account.accountNumber)} / IFSC {account.ifsc || accountDetailsReview.customer.ifsc || "Not set"}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-500">
-                            {account.bankName || accountDetailsReview.customer.bankName || DEFAULT_BANK_NAME}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-3 py-1 text-sm font-semibold capitalize ${
-                            (account.accountStatus || account.status || "active") === "active"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
+                  ) : (
+                    <div className="space-y-4">
+                      {accountDetailsReview.summary.accounts.map((account) => (
+                        <section
+                          key={account.accountNumber || account.accountType}
+                          className="rounded-2xl border border-bank-card-border bg-white p-5 shadow-sm hover:shadow-md transition-shadow duration-200"
                         >
-                          {account.accountStatus || account.status || "active"}
-                        </span>
-                      </div>
+                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                            <div>
+                              <h4 className="text-base font-bold text-slate-900">
+                                {account.accountType || "Account"}
+                              </h4>
+                              <p className="mt-1 text-xs font-semibold text-slate-500">
+                                No: <span className="font-mono">{maskAccountNumber(account.accountNumber)}</span> <span className="mx-1 text-slate-300">|</span> IFSC: <span className="font-mono">{account.ifsc || accountDetailsReview.customer.ifsc || "Not set"}</span>
+                              </p>
+                              <p className="mt-1 text-xs font-semibold text-slate-400">
+                                {account.bankName || accountDetailsReview.customer.bankName || DEFAULT_BANK_NAME}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize tracking-wider ${
+                                (account.accountStatus || account.status || "active") === "active"
+                                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
+                                  : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                              }`}
+                            >
+                              {account.accountStatus || account.status || "active"}
+                            </span>
+                          </div>
 
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="rounded-lg bg-bank-surface p-3">
-                          <p className="text-xs font-bold uppercase text-slate-500">
-                            Balance
-                          </p>
-                          <p className="mt-1 font-bold text-slate-950">
-                            {formatCurrency(account.balance || 0)}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-bank-surface p-3">
-                          <p className="text-xs font-bold uppercase text-slate-500">
-                            Overdraft Limit
-                          </p>
-                          <p className="mt-1 font-bold text-slate-950">
-                            {formatCurrency(account.overdraftLimit || 0)}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-bank-surface p-3">
-                          <p className="text-xs font-bold uppercase text-slate-500">
-                            Overdraft Used
-                          </p>
-                          <p className="mt-1 font-bold text-slate-950">
-                            {formatCurrency(account.overdraftUsed || 0)}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-bank-surface p-3">
-                          <p className="text-xs font-bold uppercase text-slate-500">
-                            Available Overdraft
-                          </p>
-                          <p className="mt-1 font-bold text-slate-950">
-                            {formatCurrency(
-                              Math.max(
-                                0,
-                                Number(account.overdraftLimit || 0) -
-                                  Number(account.overdraftUsed || 0)
-                              )
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    </section>
-                  ))}
+                          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="rounded-xl bg-slate-50/70 p-3 border border-slate-100/50">
+                              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+                                Balance
+                              </p>
+                              <p className="mt-1.5 font-bold text-slate-950 text-sm">
+                                {formatCurrency(account.balance || 0)}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-slate-50/70 p-3 border border-slate-100/50">
+                              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+                                Overdraft Limit
+                              </p>
+                              <p className="mt-1.5 font-bold text-slate-950 text-sm">
+                                {formatCurrency(account.overdraftLimit || 0)}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-slate-50/70 p-3 border border-slate-100/50">
+                              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+                                Overdraft Used
+                              </p>
+                              <p className="mt-1.5 font-bold text-slate-950 text-sm">
+                                {formatCurrency(account.overdraftUsed || 0)}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-slate-50/70 p-3 border border-slate-100/50">
+                              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+                                Available Overdraft
+                              </p>
+                              <p className="mt-1.5 font-bold text-slate-950 text-sm">
+                                {formatCurrency(
+                                  Math.max(
+                                    0,
+                                    Number(account.overdraftLimit || 0) -
+                                      Number(account.overdraftUsed || 0)
+                                  )
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
+            </aside>
           </div>
         )}
 
@@ -2699,43 +2726,57 @@ const Customers = ({ managementMode = "users" }) => {
         )}
 
         {accountForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="absolute inset-0 cursor-default"
+              aria-label="Close add account"
+              onClick={() => setAccountForm(null)}
+            />
             <form
               onSubmit={saveAccountForm}
-              className="w-full max-w-2xl overflow-hidden rounded-lg bg-white shadow-xl"
+              className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl"
             >
-              <div className="border-b border-slate-100 bg-white px-6 py-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-bold uppercase text-blue-600">
-                      Add account
+              {/* Modal Header */}
+              <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 border-l-4 border-blue-600 pl-4">
+                    <p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700">
+                      Add New Account
                     </p>
-                    <h2 className="mt-1 text-2xl font-bold text-slate-950">
+                    <h2 className="mt-2 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
                       {accountForm.customer.name}
                     </h2>
-                    <p className="text-sm text-slate-500">
-                      {accountForm.customer.customerId} / {accountForm.customer.email}
-                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
+                        Customer ID: {accountForm.customer.customerId}
+                      </span>
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border font-mono">
+                        {accountForm.customer.email}
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAccountForm(null)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                    className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
                   >
+                    <X size={17} />
                     Cancel
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-5 px-6 py-5">
-                <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              {/* Scrollable Form Body */}
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 bg-slate-50/50 space-y-6">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start gap-3">
                     <CreditCard className="mt-1 text-blue-600" size={20} />
-                    <div>
-                      <h3 className="text-base font-bold text-slate-950">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">
                         Existing accounts
                       </h3>
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {accountTypes.map((type) => {
                           const existingAccount = accountForm.customer.accounts?.find(
                             (account) => account.accountType === type
@@ -2744,10 +2785,10 @@ const Customers = ({ managementMode = "users" }) => {
                           return (
                             <span
                               key={type}
-                              className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                              className={`rounded-full px-3 py-1 text-xs font-bold ring-1 ${
                                 existingAccount
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-white text-slate-500"
+                                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
+                                  : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"
                               }`}
                             >
                               {type}
@@ -2840,13 +2881,14 @@ const Customers = ({ managementMode = "users" }) => {
                     />
                   </Field>
 
-                  <div className="sm:col-span-2 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800">
+                  <div className="sm:col-span-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
                     Transfer, withdrawal, and overdraft limits will be applied from the customer's current classification.
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 bg-white px-6 py-4">
+              {/* Form Actions Footer */}
+              <div className="border-t border-bank-card-border bg-white px-6 py-4 shrink-0">
                 <div className="flex justify-end gap-3">
                   <button
                     type="button"
@@ -2870,222 +2912,247 @@ const Customers = ({ managementMode = "users" }) => {
         )}
 
         {editForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="absolute inset-0 cursor-default"
+              aria-label="Close edit profile"
+              onClick={() => setEditForm(null)}
+            />
             <form
               onSubmit={saveEditForm}
-              className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-xl"
+              className="relative flex h-[85vh] min-h-[500px] max-h-[850px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl"
             >
-              <div className="shrink-0 border-b border-slate-100 bg-white px-6 py-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold uppercase text-blue-600">
-                    {editForm.type === "customer" ? "Customer profile review" : "Manager access review"}
-                  </p>
-                  <h2 className="mt-1 text-2xl font-bold text-slate-950">
-                    Edit {editForm.name}
-                  </h2>
-                  <p className="text-sm text-slate-500">
-                    {editForm.type === "customer"
-                      ? `${editForm.customerId} / ${editForm.email}`
-                      : `${editForm.employeeId} / ${editForm.email}`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditForm(null)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
+              {/* Modal Header */}
+              <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 border-l-4 border-blue-600 pl-4">
+                    <p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700">
+                      {editForm.type === "customer" ? "Customer Profile Review" : "Manager Access Review"}
+                    </p>
+                    <h2 className="mt-2 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
+                      Edit {editForm.name}
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border">
+                        {editForm.type === "customer"
+                          ? `ID: ${editForm.customerId}`
+                          : `ID: ${editForm.employeeId}`}
+                      </span>
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-bank-card-border font-mono">
+                        {editForm.email}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditForm(null)}
+                    className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
+                  >
+                    <X size={17} />
+                    Cancel
+                  </button>
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-              {editForm.type === "customer" ? (
-                <div className="space-y-5">
-                  <section className="rounded-lg border border-blue-100 bg-blue-50/40 p-4">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-950">
-                        Profile and access
-                      </h3>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Keep customer contact, login, and classification details current.
-                      </p>
-                    </div>
+              {/* Scrollable Form Body */}
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 bg-slate-50/50 space-y-6">
+                {editForm.type === "customer" ? (
+                  <div className="space-y-6">
+                    <section className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm space-y-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2.5">
+                          Profile and Access Control
+                        </h3>
+                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                          Update contact, classification, and status details.
+                        </p>
+                      </div>
 
-                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field label="Full Name">
-                        <input
-                          value={editForm.fullName}
-                          onChange={(event) =>
-                            updateEditForm("fullName", event.target.value)
-                          }
-                          className={inputClass}
-                        />
-                        <FieldError message={editErrors.fullName} />
-                      </Field>
-                      <Field label="Email ID">
-                        <input
-                          type="email"
-                          value={editForm.email}
-                          onChange={(event) =>
-                            updateEditForm("email", event.target.value)
-                          }
-                          className={inputClass}
-                        />
-                        <FieldError message={editErrors.email} />
-                      </Field>
-                      <Field label="Date of Birth">
-                        <input
-                          type="date"
-                          value={editForm.dob}
-                          onChange={(event) => updateEditForm("dob", event.target.value)}
-                          className={inputClass}
-                        />
-                        <FieldError message={editErrors.dob} />
-                      </Field>
-                      <Field label="Phone Number">
-                        <input
-                          value={editForm.phone}
-                          onChange={(event) =>
-                            updateEditForm("phone", event.target.value)
-                          }
-                          className={inputClass}
-                        />
-                        <FieldError message={editErrors.phone} />
-                      </Field>
-                      <Field label="Tier">
-                        <select
-                          value={editForm.classification}
-                          onChange={(event) =>
-                            updateEditForm("classification", event.target.value)
-                          }
-                          className={inputClass}
-                        >
-                          {tierRows.map((tier) => (
-                            <option key={tier.key} value={tier.key}>
-                              {tier.label}
-                            </option>
-                          ))}
-                        </select>
-                        <FieldError message={editErrors.classification} />
-                      </Field>
-                      <Field label="Account Status">
-                        <select
-                          value={editForm.accountStatus}
-                          onChange={(event) =>
-                            updateEditForm("accountStatus", event.target.value)
-                          }
-                          className={inputClass}
-                        >
-                          <option value="active">Active</option>
-                          <option value="inactive">Inactive</option>
-                          <option value="blocked">Blocked</option>
-                        </select>
-                        <FieldError message={editErrors.accountStatus} />
-                      </Field>
-                      <Field label="Login Status">
-                        <select
-                          value={editForm.status}
-                          onChange={(event) =>
-                            updateEditForm("status", event.target.value)
-                          }
-                          className={inputClass}
-                        >
-                          <option value="active">Active</option>
-                          <option value="inactive">Inactive</option>
-                          <option value="suspended">Suspended</option>
-                        </select>
-                        <FieldError message={editErrors.status} />
-                      </Field>
-                      <div className="sm:col-span-2">
-                        <Field label="Address">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <Field label="Full Name">
                           <input
-                            value={editForm.address}
+                            value={editForm.fullName}
                             onChange={(event) =>
-                              updateEditForm("address", event.target.value)
+                              updateEditForm("fullName", event.target.value)
                             }
                             className={inputClass}
                           />
+                          <FieldError message={editErrors.fullName} />
                         </Field>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-950">
-                        Verified KYC and account record
-                      </h3>
-                      <p className="mt-1 text-sm text-slate-500">
-                        System-issued identifiers stay fixed for audit and banking consistency.
-                      </p>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <ReadOnlyField label="Customer ID" value={editForm.customerId} />
-                      <ReadOnlyField label="PAN Number" value={editForm.panNumber} />
-                      <ReadOnlyField label="Aadhaar Number" value={editForm.aadhaarNumber} />
-                      <div className="sm:col-span-2">
-                        <p className="text-sm font-semibold text-slate-600">Accounts By Type</p>
-                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                          {(editForm.accounts || []).map((account) => (
-                            <div
-                              key={account.accountNumber || account.accountType}
-                              className="rounded-lg border border-slate-200 bg-white p-3"
-                            >
-                              <p className="font-bold text-slate-900">
-                                {account.accountType || "Account"}
-                              </p>
-                              <p className="mt-1 text-sm font-semibold text-slate-500">
-                                {maskAccountNumber(account.accountNumber)}
-                              </p>
-                            </div>
-                          ))}
+                        <Field label="Email ID">
+                          <input
+                            type="email"
+                            value={editForm.email}
+                            onChange={(event) =>
+                              updateEditForm("email", event.target.value)
+                            }
+                            className={inputClass}
+                          />
+                          <FieldError message={editErrors.email} />
+                        </Field>
+                        <Field label="Date of Birth">
+                          <input
+                            type="date"
+                            value={editForm.dob}
+                            onChange={(event) => updateEditForm("dob", event.target.value)}
+                            className={inputClass}
+                          />
+                          <FieldError message={editErrors.dob} />
+                        </Field>
+                        <Field label="Phone Number">
+                          <input
+                            value={editForm.phone}
+                            onChange={(event) =>
+                              updateEditForm("phone", event.target.value)
+                            }
+                            className={inputClass}
+                          />
+                          <FieldError message={editErrors.phone} />
+                        </Field>
+                        <Field label="Tier / Classification">
+                          <select
+                            value={editForm.classification}
+                            onChange={(event) =>
+                              updateEditForm("classification", event.target.value)
+                            }
+                            className={inputClass}
+                          >
+                            {tierRows.map((tier) => (
+                              <option key={tier.key} value={tier.key}>
+                                {tier.label}
+                              </option>
+                            ))}
+                          </select>
+                          <FieldError message={editErrors.classification} />
+                        </Field>
+                        <Field label="Account Status">
+                          <select
+                            value={editForm.accountStatus}
+                            onChange={(event) =>
+                              updateEditForm("accountStatus", event.target.value)
+                            }
+                            className={inputClass}
+                          >
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="blocked">Blocked</option>
+                          </select>
+                          <FieldError message={editErrors.accountStatus} />
+                        </Field>
+                        <Field label="Login Status">
+                          <select
+                            value={editForm.status}
+                            onChange={(event) =>
+                              updateEditForm("status", event.target.value)
+                            }
+                            className={inputClass}
+                          >
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="suspended">Suspended</option>
+                          </select>
+                          <FieldError message={editErrors.status} />
+                        </Field>
+                        <div className="sm:col-span-2">
+                          <Field label="Address">
+                            <input
+                              value={editForm.address}
+                              onChange={(event) =>
+                                updateEditForm("address", event.target.value)
+                              }
+                              className={inputClass}
+                            />
+                          </Field>
                         </div>
                       </div>
-                    </div>
-                  </section>
-                </div>
-              ) : (
-                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <ReadOnlyField label="Employee ID" value={editForm.employeeId} />
-                  <ReadOnlyField label="Assigned Region" value={DEFAULT_ASSIGNED_REGION} />
-                  <ReadOnlyField label="IFSC Code" value={DEFAULT_BANK_IFSC} />
-                  <ReadOnlyField label="Branch Name" value={DEFAULT_BRANCH_NAME} />
-                </div>
-              )}
+                    </section>
 
-              {editForm.type !== "customer" && (
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="Login Status">
-                  <select
-                    value={editForm.status}
-                    onChange={(event) => updateEditForm("status", event.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="suspended">Suspended</option>
-                  </select>
-                  <FieldError message={editErrors.status} />
-                  </Field>
-                </div>
-              )}
+                    <section className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm space-y-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2.5">
+                          Verified KYC & Accounts History
+                        </h3>
+                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                          Fixed compliance indicators and system identifiers.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <ReadOnlyField label="Customer ID" value={editForm.customerId} />
+                        <ReadOnlyField label="PAN Number" value={editForm.panNumber} />
+                        <ReadOnlyField label="Aadhaar Number" value={editForm.aadhaarNumber} />
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Accounts By Type</p>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            {(editForm.accounts || []).map((account) => (
+                              <div
+                                key={account.accountNumber || account.accountType}
+                                className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                              >
+                                <p className="font-bold text-slate-800 text-sm">
+                                  {account.accountType || "Account"}
+                                </p>
+                                <p className="mt-1 text-xs font-mono font-semibold text-slate-500">
+                                  {maskAccountNumber(account.accountNumber)}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <section className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm">
+                      <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-3 mb-4">
+                        Employment Details
+                      </h3>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <ReadOnlyField label="Employee ID" value={editForm.employeeId} />
+                        <ReadOnlyField label="Assigned Region" value={DEFAULT_ASSIGNED_REGION} />
+                        <ReadOnlyField label="IFSC Code" value={DEFAULT_BANK_IFSC} />
+                        <ReadOnlyField label="Branch Name" value={DEFAULT_BRANCH_NAME} />
+                      </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm">
+                      <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-3 mb-4">
+                        Access Status
+                      </h3>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <Field label="Login Status">
+                          <select
+                            value={editForm.status}
+                            onChange={(event) => updateEditForm("status", event.target.value)}
+                            className={inputClass}
+                          >
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="suspended">Suspended</option>
+                          </select>
+                          <FieldError message={editErrors.status} />
+                        </Field>
+                      </div>
+                    </section>
+                  </div>
+                )}
               </div>
 
-              <div className="shrink-0 border-t border-slate-100 bg-white px-6 py-4">
+              {/* Form Actions Footer */}
+              <div className="border-t border-bank-card-border bg-white px-6 py-4 shrink-0">
                 <div className="flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setEditForm(null)}
-                  className="btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary">
-                  Save Changes
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditForm(null)}
+                    className="btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-primary">
+                    Save Changes
+                  </button>
                 </div>
               </div>
             </form>
