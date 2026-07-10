@@ -19,6 +19,11 @@ const { sendEmail } = require('../utils/email');
 const { drawLogo } = require('../utils/branding');
 const { writeSystemLog } = require('../utils/systemLog');
 const {
+  createDirectUploadTarget,
+  uploadBuffer,
+  uploadLocalFile,
+} = require('../utils/storageService');
+const {
   SETTLEMENT_ACCOUNT_NAME,
   SETTLEMENT_ACCOUNT_NUMBER,
   creditBankSettlement,
@@ -32,6 +37,13 @@ const money = (value) => `₹ ${Math.round(toNumber(value)).toLocaleString('en-I
 const FORECLOSURE_FEE_RATE = 0.02;
 const PART_PAYMENT_FORECLOSURE_THRESHOLD = 0.9;
 const ACTIVE_LOAN_STATUSES = ['approved', 'disbursed'];
+const MAX_LOAN_DOCUMENT_SIZE = 2 * 1024 * 1024;
+const MAX_LOAN_DOCUMENTS = 8;
+const ALLOWED_LOAN_DOCUMENT_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+]);
 const SANCTION_LETTER_DIR = path.join(__dirname, '..', 'uploads', 'sanction-letters');
 const LOAN_AGREEMENT_DIR = path.join(__dirname, '..', 'uploads', 'loan-agreements');
 const REPAYMENT_SCHEDULE_DIR = path.join(__dirname, '..', 'uploads', 'repayment-schedules');
@@ -43,6 +55,72 @@ const cleanupUploadedFiles = (files = []) => {
 
     fs.promises.unlink(file.path).catch(() => {});
   });
+};
+
+const parseJsonArray = (value) => {
+  if (Array.isArray(value)) return value;
+
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const normalizeUploadedLoanDocument = (document = {}, index = 0) => ({
+  documentType: String(document.documentType || '').trim() || `Document ${index + 1}`,
+  fileName: String(document.fileName || document.name || `Document ${index + 1}`).trim(),
+  storedFileName: String(document.storedFileName || document.publicId || document.key || '').trim(),
+  mimeType: String(document.mimeType || '').trim(),
+  size: Math.max(0, Math.round(toNumber(document.size))),
+  filePath: '',
+  fileUrl: String(document.fileUrl || document.secureUrl || document.url || '').trim(),
+  dataUrl: String(document.dataUrl || '').trim(),
+});
+
+const validateLoanDocumentMetadata = (documents = []) => {
+  if (documents.length > MAX_LOAN_DOCUMENTS) {
+    return `Upload up to ${MAX_LOAN_DOCUMENTS} documents`;
+  }
+
+  const invalidDocument = documents.find((document) => {
+    if (!document.fileName || (!document.fileUrl && !document.dataUrl)) return true;
+    if (!ALLOWED_LOAN_DOCUMENT_MIME_TYPES.has(document.mimeType)) return true;
+    return document.size > MAX_LOAN_DOCUMENT_SIZE;
+  });
+
+  return invalidDocument
+    ? 'Upload only PDF, JPG, or PNG documents up to 2 MB'
+    : '';
+};
+
+const createLoanDocumentUploadTarget = async (req, res) => {
+  const fileName = String(req.body.fileName || '').trim();
+  const mimeType = String(req.body.mimeType || '').trim();
+  const size = Math.round(toNumber(req.body.size));
+
+  if (!fileName) {
+    return res.status(400).json({ message: 'Document file name is required' });
+  }
+
+  if (!ALLOWED_LOAN_DOCUMENT_MIME_TYPES.has(mimeType) || size > MAX_LOAN_DOCUMENT_SIZE) {
+    return res.status(400).json({ message: 'Upload only PDF, JPG, or PNG documents up to 2 MB' });
+  }
+
+  try {
+    const target = await createDirectUploadTarget({
+      fileName,
+      mimeType,
+      folder: 'loan-documents',
+    });
+
+    res.json(target);
+  } catch (error) {
+    res.status(400).json({
+      message: error.message || 'Unable to prepare document upload',
+    });
+  }
 };
 
 const getEmiPenaltyPolicyFromLoanRules = (loanRules = {}) => normalizeLoanRules(loanRules).emiPenaltyPolicy;
@@ -584,11 +662,13 @@ const generateAndSendSanctionLetter = async (loan, manager) => {
     })
     : { sent: false, message: 'Customer email is not available.' };
 
+  const cloudUrl = await uploadLocalFile(pdf.filePath, pdf.fileUrl, 'application/pdf', 'sanction-letters');
+
   loan.sanctionLetter = {
     ...(loan.sanctionLetter || {}),
     status: emailResult?.sent ? 'sent' : 'generated',
     fileName: pdf.fileName,
-    fileUrl: pdf.fileUrl,
+    fileUrl: cloudUrl,
     filePath: pdf.filePath,
     generatedAt: pdf.generatedAt,
     sentAt: emailResult?.sent ? new Date() : loan.sanctionLetter?.sentAt,
@@ -830,11 +910,13 @@ const generateAndSendLoanAgreement = async (loan, manager) => {
     })
     : { sent: false, message: 'Customer email is not available.' };
 
+  const cloudUrl = await uploadLocalFile(pdf.filePath, pdf.fileUrl, 'application/pdf', 'loan-agreements');
+
   loan.loanAgreement = {
     ...(loan.loanAgreement || {}),
     status: emailResult?.sent ? 'sent' : 'generated',
     fileName: pdf.fileName,
-    fileUrl: pdf.fileUrl,
+    fileUrl: cloudUrl,
     filePath: pdf.filePath,
     generatedAt: pdf.generatedAt,
     sentAt: emailResult?.sent ? new Date() : loan.loanAgreement?.sentAt,
@@ -1017,11 +1099,13 @@ const generateAndSendRepaymentSchedule = async (loan, emailContent = {}) => {
     })
     : { sent: false, message: 'Customer email is not available.' };
 
+  const cloudUrl = await uploadLocalFile(pdf.filePath, pdf.fileUrl, 'application/pdf', 'repayment-schedules');
+
   loan.repaymentScheduleDocument = {
     ...(loan.repaymentScheduleDocument || {}),
     status: emailResult?.sent ? 'sent' : 'generated',
     fileName: pdf.fileName,
-    fileUrl: pdf.fileUrl,
+    fileUrl: cloudUrl,
     filePath: pdf.filePath,
     generatedAt: pdf.generatedAt,
     sentAt: emailResult?.sent ? new Date() : loan.repaymentScheduleDocument?.sentAt,
@@ -1176,11 +1260,16 @@ const generatePartPaymentDocuments = async ({ loan, transaction, recalculation }
     })
     : { sent: false, message: 'Customer email is not available.' };
 
+  const [cloudScheduleUrl, cloudReceiptUrl] = await Promise.all([
+    uploadLocalFile(schedulePdf.filePath, schedulePdf.fileUrl, 'application/pdf', 'repayment-schedules'),
+    uploadLocalFile(receiptPdf.filePath, receiptPdf.fileUrl, 'application/pdf', 'part-payment-receipts'),
+  ]);
+
   loan.repaymentScheduleDocument = {
     ...(loan.repaymentScheduleDocument || {}),
     status: emailResult?.sent ? 'sent' : 'generated',
     fileName: schedulePdf.fileName,
-    fileUrl: schedulePdf.fileUrl,
+    fileUrl: cloudScheduleUrl,
     filePath: schedulePdf.filePath,
     generatedAt: schedulePdf.generatedAt,
     sentAt: emailResult?.sent ? new Date() : undefined,
@@ -1192,7 +1281,7 @@ const generatePartPaymentDocuments = async ({ loan, transaction, recalculation }
     .find((entry) => entry.transactionId === transaction.transactionId);
   if (historyEntry) {
     historyEntry.receiptFileName = receiptPdf.fileName;
-    historyEntry.receiptFileUrl = receiptPdf.fileUrl;
+    historyEntry.receiptFileUrl = cloudReceiptUrl;
     historyEntry.receiptFilePath = receiptPdf.filePath;
     historyEntry.receiptGeneratedAt = receiptPdf.generatedAt;
   }
@@ -1566,13 +1655,11 @@ const createLoan = async (req, res) => {
   }
 
   let documentTypes = [];
+  let uploadedDocumentMetadata = [];
   let supportingDetails = {};
 
-  try {
-    documentTypes = JSON.parse(req.body.documentTypes || '[]');
-  } catch {
-    documentTypes = [];
-  }
+  documentTypes = parseJsonArray(req.body.documentTypes);
+  uploadedDocumentMetadata = parseJsonArray(req.body.documents);
 
   try {
     supportingDetails = JSON.parse(req.body.supportingDetails || '{}');
@@ -1646,21 +1733,38 @@ const createLoan = async (req, res) => {
     );
   }
 
-  const documents = (req.files || []).map((file, index) => {
-    const documentType =
-      String(documentTypes[index] || '').trim() || `Document ${index + 1}`;
-    const relativeUrl = `/uploads/loan-documents/${file.filename}`;
+  const documents = uploadedDocumentMetadata.length
+    ? uploadedDocumentMetadata.map(normalizeUploadedLoanDocument)
+    : await Promise.all(
+      (req.files || []).map(async (file, index) => {
+        const documentType =
+          String(documentTypes[index] || '').trim() || `Document ${index + 1}`;
 
-    return {
-      documentType,
-      fileName: file.originalname,
-      storedFileName: file.filename,
-      mimeType: file.mimetype,
-      size: file.size,
-      filePath: file.path,
-      fileUrl: relativeUrl,
-    };
-  });
+        const uploadResult = await uploadBuffer(
+          file.buffer,
+          file.originalname,
+          file.mimetype,
+          'loan-documents'
+        );
+
+        return {
+          documentType,
+          fileName: file.originalname,
+          storedFileName: uploadResult.storedFileName || '',
+          mimeType: file.mimetype,
+          size: file.size,
+          filePath: '',
+          fileUrl: uploadResult.fileUrl || '',
+          dataUrl: uploadResult.dataUrl || '',
+        };
+      })
+    );
+
+  const documentValidationError = validateLoanDocumentMetadata(documents);
+
+  if (documentValidationError) {
+    return rejectLoanSubmission(400, documentValidationError);
+  }
 
   const totalRepayment = emiAmount * tenureMonths;
   const totalInterest = Math.max(0, totalRepayment - amount);
@@ -3289,6 +3393,7 @@ const makePartPayment = async (req, res) => {
 
 module.exports = {
   createLoan,
+  createLoanDocumentUploadTarget,
   disburseLoan,
   forecloseLoan,
   generatePartPaymentReceiptPdf,

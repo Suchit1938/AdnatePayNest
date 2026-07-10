@@ -213,8 +213,11 @@ const allowedDocumentExtensions = [".pdf", ".png", ".jpg", ".jpeg"];
 const allowedDocumentMimeTypes = ["application/pdf", "image/png", "image/jpeg"];
 const emptyRows = [];
 const educationRequiredDetailFields = ["instituteName", "courseName", "admissionStatus", "academicYear"];
-const getUploadUrl = (fileUrl = "") =>
-  fileUrl ? `${api.defaults.baseURL.replace(/\/api$/, "")}${fileUrl}` : "";
+const getUploadUrl = (fileUrl = "") => {
+  if (!fileUrl) return "";
+  if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://") || fileUrl.startsWith("data:")) return fileUrl;
+  return `${api.defaults.baseURL.replace(/\/api$/, "")}${fileUrl}`;
+};
 const createLoanIdempotencyKey = () => {
   if (window.crypto?.randomUUID) {
     return window.crypto.randomUUID();
@@ -844,6 +847,69 @@ const Loans = () => {
     }
   };
 
+  const uploadLoanDocumentDirectly = async (document) => {
+    const { data: target } = await api.post("/loans/document-upload-target", {
+      documentType: document.documentType,
+      fileName: document.fileName,
+      mimeType: document.mimeType,
+      size: document.size,
+    });
+
+    if (target?.directUpload === false) return null;
+
+    if (target.provider === "cloudinary") {
+      const cloudinaryPayload = new FormData();
+
+      Object.entries(target.fields || {}).forEach(([key, value]) => {
+        cloudinaryPayload.append(key, value);
+      });
+      cloudinaryPayload.append("file", document.file);
+
+      const response = await fetch(target.uploadUrl, {
+        method: target.method || "POST",
+        body: cloudinaryPayload,
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to upload document");
+      }
+
+      const result = await response.json();
+
+      return {
+        documentType: document.documentType,
+        fileName: document.fileName,
+        mimeType: document.mimeType,
+        size: document.size,
+        fileUrl: result.secure_url || result.url || "",
+        storedFileName: result.public_id || "",
+      };
+    }
+
+    if (target.provider === "s3") {
+      const response = await fetch(target.uploadUrl, {
+        method: target.method || "PUT",
+        headers: target.headers || { "Content-Type": document.mimeType },
+        body: document.file,
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to upload document");
+      }
+
+      return {
+        documentType: document.documentType,
+        fileName: document.fileName,
+        mimeType: document.mimeType,
+        size: document.size,
+        fileUrl: target.result?.fileUrl || "",
+        storedFileName: target.result?.storedFileName || "",
+      };
+    }
+
+    return null;
+  };
+
   const submitLoan = async (event) => {
     event.preventDefault();
     setSubmitAttempted(true);
@@ -857,9 +923,7 @@ const Loans = () => {
     setIsSubmitting(true);
 
     try {
-      const payload = new FormData();
-
-      Object.entries({
+      const basePayload = {
         ...form,
         amount: Number(form.amount),
         tenureMonths: Number(form.tenureMonths),
@@ -870,19 +934,43 @@ const Loans = () => {
         disbursementAccountNumber:
           form.disbursementAccountNumber || customerAccounts[0]?.accountNumber,
         supportingDetails: JSON.stringify(supportingDetails[form.loanType] || {}),
-      }).forEach(([key, value]) => {
-        payload.append(key, value ?? "");
-      });
+      };
+      const directUploadedDocuments = [];
+      let shouldUseMultipartFallback = false;
 
-      payload.append(
-        "documentTypes",
-        JSON.stringify(documents.map((document) => document.documentType))
-      );
-      documents.forEach((document) => {
-        payload.append("documents", document.file);
-      });
+      for (const document of documents) {
+        const uploadedDocument = await uploadLoanDocumentDirectly(document);
 
-      const { data } = await api.post("/loans", payload);
+        if (!uploadedDocument) {
+          shouldUseMultipartFallback = true;
+          break;
+        }
+
+        directUploadedDocuments.push(uploadedDocument);
+      }
+
+      const { data } = shouldUseMultipartFallback
+        ? await (() => {
+          const payload = new FormData();
+
+          Object.entries(basePayload).forEach(([key, value]) => {
+            payload.append(key, value ?? "");
+          });
+          payload.append(
+            "documentTypes",
+            JSON.stringify(documents.map((document) => document.documentType))
+          );
+          documents.forEach((document) => {
+            payload.append("documents", document.file);
+          });
+
+          return api.post("/loans", payload);
+        })()
+        : await api.post("/loans", {
+          ...basePayload,
+          documentTypes: directUploadedDocuments.map((document) => document.documentType),
+          documents: directUploadedDocuments,
+        });
 
       toast.success(data.message || "Loan application submitted.");
       showEmailDeliveryToast(toast, data.email, "Loan application email sent to your registered email.");

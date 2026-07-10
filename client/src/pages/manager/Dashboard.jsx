@@ -128,8 +128,11 @@ const formatDetailLabel = (value) =>
     .replace(/([A-Z])/g, " $1")
     .replace(/^./, (letter) => letter.toUpperCase());
 
-const getUploadUrl = (fileUrl = "") =>
-  fileUrl ? `${api.defaults.baseURL.replace(/\/api$/, "")}${fileUrl}` : "";
+const getUploadUrl = (fileUrl = "") => {
+  if (!fileUrl) return "";
+  if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://") || fileUrl.startsWith("data:")) return fileUrl;
+  return `${api.defaults.baseURL.replace(/\/api$/, "")}${fileUrl}`;
+};
 
 const loanScoreLabels = {
   incomeStrength: "Income Strength",
