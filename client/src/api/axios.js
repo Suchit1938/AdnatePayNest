@@ -1,6 +1,7 @@
 import axios from "axios";
 
-const fallbackApiUrl = import.meta.env.DEV ? "http://127.0.0.1:5000/api" : "/api";
+const productionApiUrl = "https://securepaynest.onrender.com/api";
+const fallbackApiUrl = import.meta.env.DEV ? "http://127.0.0.1:5000/api" : productionApiUrl;
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || fallbackApiUrl,
