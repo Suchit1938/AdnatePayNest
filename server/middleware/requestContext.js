@@ -15,6 +15,7 @@ const requestContext = (req, res, next) => {
       path: req.originalUrl,
       statusCode: res.statusCode,
       durationMs,
+      origin: req.get('origin') || '',
       userId: req.user?._id ? String(req.user._id) : '',
     };
 

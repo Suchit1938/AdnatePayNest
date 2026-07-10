@@ -28,10 +28,20 @@ const app = express();
 
 app.use(requestContext);
 
+const normalizeOrigin = (origin) => {
+  if (!origin) return '';
+
+  try {
+    return new URL(origin).origin;
+  } catch {
+    return String(origin).replace(/\/+$/, '');
+  }
+};
+
 const parseOrigins = (value) =>
   String(value || '')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => normalizeOrigin(origin.trim()))
     .filter(Boolean);
 
 const defaultDevelopmentOrigins = [
@@ -39,7 +49,14 @@ const defaultDevelopmentOrigins = [
   'http://127.0.0.1:5173',
 ];
 
-const allowedOrigins = parseOrigins(process.env.CORS_ORIGINS);
+const allowedOrigins = [
+  ...parseOrigins(process.env.CORS_ORIGINS),
+  ...parseOrigins(process.env.CLIENT_URL),
+  ...parseOrigins(process.env.FRONTEND_URL),
+  ...parseOrigins(process.env.APP_URL),
+  ...parseOrigins(process.env.RENDER_EXTERNAL_URL),
+];
+const allowsAnyOrigin = allowedOrigins.includes('*');
 const effectiveAllowedOrigins =
   allowedOrigins.length > 0
     ? allowedOrigins
@@ -56,15 +73,29 @@ app.use(
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || effectiveAllowedOrigins.includes(origin)) {
+    const normalizedOrigin = normalizeOrigin(origin);
+
+    if (
+      !normalizedOrigin ||
+      allowsAnyOrigin ||
+      effectiveAllowedOrigins.includes(normalizedOrigin)
+    ) {
       callback(null, true);
       return;
     }
 
-    callback(new Error('Not allowed by CORS'));
+    const error = new Error(`Not allowed by CORS: ${normalizedOrigin}`);
+    error.statusCode = 403;
+    callback(error);
   },
   credentials: true,
 }));
+
+console.log(
+  `CORS allowed origins: ${
+    allowsAnyOrigin ? '*' : effectiveAllowedOrigins.join(', ') || '(none configured)'
+  }`
+);
 
 const globalLimiter = rateLimit({
   windowMs: Number(process.env.GLOBAL_RATE_LIMIT_WINDOW_MS || 60 * 1000),
