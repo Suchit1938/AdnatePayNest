@@ -82,6 +82,15 @@ app.get('/', (req, res) => {
   res.send('API Running...');
 });
 
+app.get('/api/health', (req, res) => {
+  res.json({
+    ok: true,
+    service: 'adnate-pay-nest-api',
+    environment: process.env.NODE_ENV || 'development',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/transfers', transferRoutes);

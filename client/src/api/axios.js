@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const fallbackApiUrl = import.meta.env.DEV ? "http://127.0.0.1:5000/api" : "/api";
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://127.0.0.1:5000/api",
+  baseURL: import.meta.env.VITE_API_URL || fallbackApiUrl,
   withCredentials: true,
 });
 

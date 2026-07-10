@@ -7,7 +7,9 @@ const MONGO_DNS_SERVERS = String(process.env.MONGO_DNS_SERVERS || '1.1.1.1,8.8.8
     .map((server) => server.trim())
     .filter(Boolean);
 const LOCAL_MONGO_URI = process.env.MONGO_LOCAL_URI || 'mongodb://127.0.0.1:27017/adnatepaynest';
-const SHOULD_USE_LOCAL_FALLBACK = process.env.MONGO_LOCAL_FALLBACK !== 'false';
+const SHOULD_USE_LOCAL_FALLBACK =
+    process.env.MONGO_LOCAL_FALLBACK === 'true' ||
+    (process.env.MONGO_LOCAL_FALLBACK !== 'false' && process.env.NODE_ENV !== 'production');
 
 const withTimeout = (promise, ms, message) =>
     Promise.race([

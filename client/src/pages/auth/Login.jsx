@@ -121,7 +121,9 @@ function Login() {
         navigate("/customer");
       }
     } catch (error) {
-      const errorMessage = error.response?.data?.message || "Invalid Credentials";
+      const errorMessage = error.response
+        ? error.response.data?.message || "Invalid Credentials"
+        : "Unable to reach the backend. Check the hosted API URL and CORS settings.";
       setError(errorMessage);
       toast.error(errorMessage);
     }

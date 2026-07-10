@@ -9,6 +9,7 @@ import {
   Percent,
   PiggyBank,
   Plus,
+  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -212,6 +213,28 @@ const buildFdWithdrawalPreview = (fd, rateCards) => {
   };
 };
 
+const buildFdRenewalPreview = (fd, rateCards) => {
+  const currentRate = getApplicableRate(rateCards, "fd", fd.tenureMonths);
+  const openingDate = new Date();
+  const renewalAmount = Math.round(Number(fd.maturityAmount || 0));
+  const calculation = currentRate
+    ? calculatePreview({
+        depositAmount: renewalAmount,
+        interestRate: currentRate.annualInterestRate,
+        tenureMonths: fd.tenureMonths,
+        startDate: openingDate,
+      })
+    : null;
+
+  return {
+    fd,
+    renewalAmount,
+    currentRate,
+    openingDate,
+    calculation,
+  };
+};
+
 const FixedDeposits = ({ adminMode = false, embedded = false }) => {
   const toast = useToast();
   const { user } = useAuth();
@@ -225,6 +248,7 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
   const [updatingId, setUpdatingId] = useState("");
   const [calculatedPreview, setCalculatedPreview] = useState(null);
   const [withdrawalPreview, setWithdrawalPreview] = useState(null);
+  const [renewalPreview, setRenewalPreview] = useState(null);
   const customerAccounts = user?.accounts?.length
     ? user.accounts
     : [user?.account].filter(Boolean);
@@ -398,6 +422,9 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
       await loadApprovalRequests();
       if (action === "premature-withdrawal") {
         setWithdrawalPreview(null);
+      }
+      if (action === "renew") {
+        setRenewalPreview(null);
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Unable to update FD.");
@@ -837,9 +864,10 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
                                 <button
                                   type="button"
                                   disabled={updatingId === `${fd.id}:renew`}
-                                  onClick={() => runFdAction(fd, "renew", "FD Renewed")}
+                                  onClick={() => setRenewalPreview(buildFdRenewalPreview(fd, rateCards))}
                                   className="rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-60"
                                 >
+                                  <RefreshCw size={14} />
                                   Renew
                                 </button>
                               </>
@@ -941,6 +969,87 @@ const FixedDeposits = ({ adminMode = false, embedded = false }) => {
                   <AlertTriangle size={18} />
                   Confirm Withdrawal
                 </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {renewalPreview && (
+          <div className="fixed inset-0 z-50 flex items-stretch justify-center overflow-y-auto bg-slate-950/50 p-3 sm:items-center sm:p-4">
+            <div className="flex max-h-[calc(100vh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-blue-200 bg-white shadow-2xl sm:max-h-[calc(100vh-2rem)]">
+              <div className="shrink-0 border-b border-blue-100 bg-blue-50 px-4 py-4 sm:px-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex min-w-0 gap-3">
+                    <div className="rounded-lg bg-blue-100 p-2 text-blue-700">
+                      <RefreshCw size={20} />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-extrabold text-slate-950">Renew FD</h3>
+                      <p className="mt-1 text-sm font-semibold text-blue-800">
+                        Renewal uses the current FD rate for the same tenure and reinvests principal plus interest.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRenewalPreview(null)}
+                    className="rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-slate-800"
+                    aria-label="Close renewal preview"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                <div className="rounded-lg border border-bank-card-border bg-bank-surface px-4 py-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-bank-eyebrow">
+                    {renewalPreview.fd.fdNumber}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700">
+                    Old rate was {renewalPreview.fd.interestRate}% p.a. for {renewalPreview.fd.tenureMonths} months.
+                  </p>
+                </div>
+
+                {renewalPreview.currentRate?.annualInterestRate ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <PreviewMetric label="Renewal Amount" value={formatCurrency(renewalPreview.renewalAmount)} tone="success" />
+                    <PreviewMetric label="Current Rate" value={`${renewalPreview.currentRate.annualInterestRate}% p.a.`} tone="info" />
+                    <PreviewMetric label="Tenure" value={`${renewalPreview.fd.tenureMonths} months`} />
+                    <PreviewMetric label="New Start Date" value={formatDate(renewalPreview.openingDate)} />
+                    <PreviewMetric label="New Maturity Date" value={formatDate(renewalPreview.calculation?.maturityDate)} />
+                    <PreviewMetric label="Estimated New Maturity" value={formatCurrency(renewalPreview.calculation?.maturityAmount)} tone="success" />
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                    Current FD rate is not configured for this tenure. Configure the rate before renewing.
+                  </p>
+                )}
+
+                <p className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-900">
+                  Example: if this FD matures at Rs. 1,07,000, renewal creates a new FD for Rs. 1,07,000 at today&apos;s configured rate.
+                </p>
+              </div>
+
+              <div className="shrink-0 border-t border-bank-card-border bg-white p-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setRenewalPreview(null)}
+                    className="btn-secondary justify-center"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!renewalPreview.currentRate?.annualInterestRate || updatingId === `${renewalPreview.fd.id}:renew`}
+                    onClick={() => runFdAction(renewalPreview.fd, "renew", "FD Renewed")}
+                    className="btn-primary justify-center"
+                  >
+                    <RefreshCw size={18} />
+                    Confirm Renewal
+                  </button>
                 </div>
               </div>
             </div>
