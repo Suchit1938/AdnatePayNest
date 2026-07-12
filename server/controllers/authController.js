@@ -27,6 +27,14 @@ const generateOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 const hashOtp = (otp) => bcrypt.hash(otp, 10);
 const isOtpExpired = (expiresAt) => !expiresAt || new Date(expiresAt).getTime() < Date.now();
 
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const sendOtpEmail = async ({ user, otp, subject, purpose }) =>
   sendEmail({
     to: user.email,
@@ -40,13 +48,13 @@ This OTP expires in ${OTP_EXPIRY_MINUTES} minutes.
 Regards,
 Adnate PayNest`,
     html: `
-      <div style="font-family:Arial,sans-serif;color:#0f172a;">
-        <p>Hello ${user.name},</p>
-        <p>Your OTP for ${purpose} is:</p>
-        <p style="font-size:24px;font-weight:700;letter-spacing:4px;">${otp}</p>
-        <p>This OTP expires in ${OTP_EXPIRY_MINUTES} minutes.</p>
-        <p>Regards,<br />Adnate PayNest</p>
+      <p>Hello ${escapeHtml(user.name)},</p>
+      <p>Your OTP for <strong>${escapeHtml(purpose)}</strong> is:</p>
+      <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0057b8;border-radius:8px;padding:24px;text-align:center;margin:24px 0;">
+        <span style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:8px;">Verification Code</span>
+        <div style="font-size:36px;font-weight:800;letter-spacing:8px;color:#0057b8;margin:0;font-family:monospace;">${escapeHtml(otp)}</div>
       </div>
+      <p style="color:#64748b;font-size:14px;margin-top:16px;">This OTP is confidential. It expires in <strong>${OTP_EXPIRY_MINUTES} minutes</strong>.</p>
     `,
   });
 
@@ -232,12 +240,9 @@ If you did not request this change, contact support immediately.
 Regards,
 Adnate PayNest`,
     html: `
-      <div style="font-family:Arial,sans-serif;color:#0f172a;">
-        <p>Hello ${user.name},</p>
-        <p>Your password was reset successfully.</p>
-        <p>If you did not request this change, contact support immediately.</p>
-        <p>Regards,<br />Adnate PayNest</p>
-      </div>
+      <p>Hello ${user.name},</p>
+      <p>Your password was reset successfully.</p>
+      <p style="color:#e11d48;font-weight:600;margin-top:16px;">If you did not request this change, please contact support immediately.</p>
     `,
   });
 
@@ -345,12 +350,9 @@ If you did not make this change, contact support immediately.
 Regards,
 Adnate PayNest`,
     html: `
-      <div style="font-family:Arial,sans-serif;color:#0f172a;">
-        <p>Hello ${user.name},</p>
-        <p>Your password was changed successfully.</p>
-        <p>If you did not make this change, contact support immediately.</p>
-        <p>Regards,<br />Adnate PayNest</p>
-      </div>
+      <p>Hello ${user.name},</p>
+      <p>Your password was changed successfully.</p>
+      <p style="color:#e11d48;font-weight:600;margin-top:16px;">If you did not make this change, please contact support immediately.</p>
     `,
   });
 

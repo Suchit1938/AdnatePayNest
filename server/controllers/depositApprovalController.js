@@ -146,7 +146,7 @@ const approveFdCreate = async ({ request, customer, manager, session }) => {
         createdBy: manager._id,
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   await Transaction.create(
@@ -170,7 +170,7 @@ const approveFdCreate = async ({ request, customer, manager, session }) => {
         displaySubtitle: 'Fixed deposit amount debited after manager approval',
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   await syncCustomerAccounts(customer, { session });
@@ -229,7 +229,7 @@ const approveRdCreate = async ({ request, customer, manager, session }) => {
         createdBy: manager._id,
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   rd.accumulatedValue = calculateRdAccumulatedValue(rd, 1);
@@ -256,7 +256,7 @@ const approveRdCreate = async ({ request, customer, manager, session }) => {
         displaySubtitle: `First installment debited for ${rd.rdNumber}`,
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   await syncCustomerAccounts(customer, { session });
@@ -310,7 +310,7 @@ const approveFdPrematureWithdrawal = async ({ request, customer, session }) => {
         displaySubtitle: 'Premature withdrawal approved by manager',
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   await syncCustomerAccounts(customer, { session });
@@ -367,7 +367,7 @@ const approveRdPrematureWithdrawal = async ({ request, customer, session }) => {
         displaySubtitle: 'Premature withdrawal approved by manager',
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   await syncCustomerAccounts(customer, { session });

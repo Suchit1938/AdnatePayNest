@@ -2127,7 +2127,7 @@ const attemptLoanEmiDeduction = async ({
             }),
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       appendRepaymentHistory(loan, {
@@ -2207,7 +2207,7 @@ const attemptLoanEmiDeduction = async ({
           }),
         },
       ],
-      { session }
+      { session, ordered: true }
     );
 
     appendRepaymentHistory(loan, {
@@ -2304,7 +2304,7 @@ const attemptLoanEmiDeduction = async ({
         }),
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 
   appendRepaymentHistory(loan, {
@@ -2471,7 +2471,7 @@ const disburseLoan = async (req, res) => {
           }),
         },
       ],
-      { session }
+      { session, ordered: true }
     );
 
     await writeSystemLog(
@@ -2966,7 +2966,7 @@ const forecloseLoan = async (req, res) => {
           }),
         },
       ],
-      { session }
+      { session, ordered: true }
     );
 
     loan.amortizationSchedule = loan.amortizationSchedule.map((row) =>
@@ -3183,7 +3183,7 @@ const makePartPayment = async (req, res) => {
           }),
         },
       ],
-      { session }
+      { session, ordered: true }
     );
 
     const paidRows = loan.amortizationSchedule.filter((row) => row.status === 'paid');

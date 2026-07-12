@@ -420,11 +420,8 @@ const sendManualMessage = async (req, res) => {
           subject: title,
           text: `Hello ${recipient.name},\n\n${body}\n\nRegards,\nAdnate PayNest`,
           html: `
-            <div style="font-family:Arial,sans-serif;color:#0f172a;">
-              <p>Hello ${recipient.name},</p>
-              <p>${body.replace(/\n/g, '<br />')}</p>
-              <p>Regards,<br /><strong>Adnate PayNest</strong></p>
-            </div>
+            <p>Hello ${recipient.name},</p>
+            <p>${body.replace(/\n/g, '<br />')}</p>
           `,
         })
       )

@@ -152,7 +152,7 @@ const ensureBankAccountsForUser = async (user, options = {}) => {
           odBlocked: shouldCarryLegacyOdUsage ? snapshot.odBlocked || false : false,
         },
       ],
-      { session }
+      { session, ordered: true }
     );
 
     existingAccountNumbers.add(accountNumber);

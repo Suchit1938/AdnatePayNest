@@ -13,6 +13,7 @@ import {
   Upload,
   Send,
   WalletCards,
+  X,
 } from "lucide-react";
 
 import api from "../../api/axios";
@@ -28,7 +29,7 @@ import LoanTimeline from "../../components/loans/LoanTimeline";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
 import { showEmailDeliveryToast } from "../../utils/emailToast";
-import { formatCurrency } from "../../utils/format";
+import { formatCurrency, maskAccountNumber } from "../../utils/format";
 import { getTierTone } from "../../utils/ui";
 
 const statusStyles = {
@@ -244,6 +245,13 @@ const isEmiPayableNow = (row) => {
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString("en-IN") : "Not scheduled";
 
+const formatDateTime = (value) => {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not recorded";
+  return date.toLocaleString("en-IN");
+};
+
 const supportingDetailFieldsByLoanType = {
   personal: [
     { key: "expenseCategory", label: "Expense Category", placeholder: "Medical, travel, wedding, renovation" },
@@ -265,6 +273,108 @@ const supportingDetailFieldsByLoanType = {
     { key: "admissionStatus", label: "Admission Status", type: "select", options: admissionStatusOptions },
     { key: "academicYear", label: "Academic Year", placeholder: "2026-27" },
   ],
+};
+
+const openEmiStatuses = new Set(["pending", "missed", "overdue", "part_paid"]);
+
+const getLoanScoreTone = (score) => {
+  const value = Number(score || 0);
+
+  if (value >= 80) {
+    return {
+      label: "Strong",
+      ring: "ring-emerald-200",
+      text: "text-emerald-700",
+      bg: "bg-emerald-50",
+      bar: "bg-emerald-500",
+    };
+  }
+
+  if (value >= 65) {
+    return {
+      label: "Eligible",
+      ring: "ring-blue-200",
+      text: "text-blue-700",
+      bg: "bg-blue-50",
+      bar: "bg-blue-500",
+    };
+  }
+
+  if (value >= 50) {
+    return {
+      label: "Review",
+      ring: "ring-amber-200",
+      text: "text-amber-700",
+      bg: "bg-amber-50",
+      bar: "bg-amber-500",
+    };
+  }
+
+  return {
+    label: "Weak",
+    ring: "ring-red-200",
+    text: "text-red-700",
+    bg: "bg-red-50",
+    bar: "bg-red-500",
+  };
+};
+
+const getLoanOutstandingExposure = (loan) =>
+  Number(loan.outstandingPrincipal || 0) +
+  Number(loan.foreclosureQuote?.accruedInterest || loan.accruedInterest || 0) +
+  Number(loan.foreclosureQuote?.unpaidPenalties || loan.accruedPenalty || 0);
+
+const getLoanNextOpenEmi = (loan) =>
+  (loan.amortizationSchedule || []).find((row) => openEmiStatuses.has(row.status));
+
+const loanScoreLabels = {
+  incomeStrength: "Income Strength",
+  liabilities: "Active Loans",
+  classification: "Classification",
+  employmentStability: "Employment Stability",
+  accountHistory: "Account History",
+  overdraftUsage: "Overdraft Usage",
+};
+
+const defaultLoanScoreWeights = {
+  incomeStrength: 20,
+  liabilities: 30,
+  classification: 20,
+  employmentStability: 15,
+  accountHistory: 10,
+  overdraftUsage: 5,
+};
+
+const getScoreReason = (loan) => {
+  const scores = loan.eligibilityDetails?.componentScores || {};
+  const weights = loan.eligibilityDetails?.scoreWeights || defaultLoanScoreWeights;
+  const weakest = Object.entries(scores)
+    .map(([key, value]) => ({
+      key,
+      value: Number(value || 0),
+      max: Number(weights[key] || defaultLoanScoreWeights[key] || 0),
+    }))
+    .filter((item) => item.max > 0)
+    .sort((left, right) => left.value / left.max - right.value / right.max)[0];
+
+  if (!weakest) return "Score is based on income, active loans, classification, employment, account history, and overdraft usage.";
+
+  return `Main score reducer: ${loanScoreLabels[weakest.key] || weakest.key} at ${weakest.value}/${weakest.max}.`;
+};
+
+const clampPercent = (percent) => Math.max(0, Math.min(100, percent));
+
+const formatDetailLabel = (key) =>
+  String(key || "")
+    .replace(/([A-Z])/g, " $1")
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase());
+
+const tabIcons = {
+  overview: ClipboardList,
+  documents: FileText,
+  repayment: ReceiptText,
+  schedule: CalendarClock,
 };
 
 const Loans = () => {
@@ -471,6 +581,74 @@ const Loans = () => {
                   ? "Loan is closed. No further customer action is required."
                   : "Track the latest status and documents here."
     : "";
+
+  const outstandingExposure = selectedLoan ? getLoanOutstandingExposure(selectedLoan) : 0;
+  const nextOpenEmi = selectedLoan ? getLoanNextOpenEmi(selectedLoan) : null;
+  const scoreTone = selectedLoan ? getLoanScoreTone(selectedLoan.eligibilityScore) : {};
+
+  const summaryCards = selectedLoan ? [
+    {
+      label: "Sanctioned Amount",
+      value: formatCurrency(selectedLoan.amount),
+      helper: `${selectedLoan.tenureMonths || 0} months / ${selectedLoan.annualInterestRate || 0}% p.a.`,
+      tone: "border-blue-100 bg-gradient-to-br from-blue-50/50 to-white text-blue-800 shadow-sm",
+      icon: BadgeIndianRupee,
+      iconColor: "text-blue-600",
+    },
+    {
+      label: "Outstanding Exposure",
+      value: formatCurrency(outstandingExposure),
+      helper: `${selectedLoan.remainingTenureMonths ?? 0} EMI(s) remaining`,
+      tone: "border-amber-100 bg-gradient-to-br from-amber-50/50 to-white text-amber-800 shadow-sm",
+      icon: WalletCards,
+      iconColor: "text-amber-600",
+    },
+    {
+      label: "Next EMI Due",
+      value: nextOpenEmi?.dueDate ? new Date(nextOpenEmi.dueDate).toLocaleDateString() : "Not set",
+      helper: nextOpenEmi?.emiAmount ? formatCurrency(nextOpenEmi.emiAmount) : "No open EMI row",
+      tone: "border-emerald-100 bg-gradient-to-br from-emerald-50/50 to-white text-emerald-800 shadow-sm",
+      icon: CalendarClock,
+      iconColor: "text-emerald-600",
+    },
+    {
+      label: "Eligibility Score",
+      value: `${selectedLoan.eligibilityScore || 0}/100`,
+      helper: selectedLoan.eligibilityRecommendation || (selectedLoan.eligibilityScore >= 65 ? "Highly eligible" : "Provisional eligibility"),
+      tone: `border-slate-200 bg-gradient-to-br ${scoreTone.bg}/30 to-white ${scoreTone.text} shadow-sm`,
+      icon: Gauge,
+      iconColor: scoreTone.text,
+    },
+  ] : [];
+
+  const sanction = selectedLoan?.sanctionLetter || {};
+  const agreement = selectedLoan?.loanAgreement || {};
+  const repaymentSchedule = selectedLoan?.repaymentScheduleDocument || {};
+  const readyDocumentCount = [
+    sanction.fileUrl,
+    agreement.fileUrl,
+    repaymentSchedule.fileUrl,
+  ].filter(Boolean).length;
+
+  const profileDetails = selectedLoan ? [
+    { label: "Loan Product", value: selectedLoan.loanTypeLabel },
+    { label: "Sanctioned Amount", value: formatCurrency(selectedLoan.amount) },
+    { label: "Interest Rate", value: `${selectedLoan.annualInterestRate || 0}% p.a.` },
+    { label: "Installment (EMI)", value: formatCurrency(selectedLoan.emiAmount) },
+    { label: "Total Debt Obligation", value: formatCurrency(selectedLoan.totalRepayment) },
+    { label: "Outstanding Principal", value: formatCurrency(selectedLoan.outstandingPrincipal ?? 0) },
+    { label: "Disbursement Account", value: selectedLoan.disbursementAccountNumber ? maskAccountNumber(selectedLoan.disbursementAccountNumber) : "Not set" },
+    { label: "Classification", value: selectedLoan.customerClassification ? String(selectedLoan.customerClassification).replaceAll("_", " ").toUpperCase() : "not recorded" },
+  ] : [];
+
+  const lifecycleDetails = selectedLoan ? [
+    { label: "Underwriter / Reviewer", value: selectedLoan.reviewedBy || "Not recorded" },
+    { label: "Reviewed Date", value: formatDateTime(selectedLoan.reviewedAt) },
+    { label: "Disbursal Date", value: selectedLoan.disbursedAt ? formatDateTime(selectedLoan.disbursedAt) : "Not disbursed" },
+    { label: "Closed Date", value: selectedLoan.closedAt ? formatDateTime(selectedLoan.closedAt) : "Not closed" },
+    { label: "Generated Documents", value: `${readyDocumentCount}/3 generated` },
+  ] : [];
+
   const selectedLoanTabs = selectedLoan
     ? [
         { key: "overview", label: "Overview" },
@@ -1719,122 +1897,237 @@ const Loans = () => {
         </section>
 
         {activeLoanPageTab === "loans" && selectedLoan && (
-          <section className="grid grid-cols-1 gap-6">
-            <SectionCard title="Selected Loan Details" icon={Gauge}>
-              <div className="rounded-xl border border-bank-card-border bg-white p-4 shadow-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="absolute inset-0 cursor-default w-full h-full"
+              aria-label="Close loan details"
+              onClick={() => setSelectedLoanId("")}
+            />
+            <aside className="relative flex h-[85vh] min-h-[500px] max-h-[900px] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-bank-card-border bg-bank-bg shadow-2xl">
+              {/* Modal Header */}
+              <div className="border-b border-bank-card-border bg-white px-6 py-5 shrink-0 text-left">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-lg font-black text-slate-950">
-                        {selectedLoan.loanTypeLabel}
-                      </p>
-                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyles[selectedLoan.status] || statusStyles.submitted}`}>
-                        {statusLabel(selectedLoan.status)}
+                  <div className="min-w-0 border-l-4 border-bank-accent pl-4">
+                    <p className="text-[10px] font-black uppercase tracking-[0.14em] text-blue-700">
+                      LOAN PORTFOLIO DETAIL
+                    </p>
+                    <h2 className="mt-1 break-words text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
+                      {user?.name || "Customer Name"}
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-bank-card-border font-mono">
+                        Code: {selectedLoan.customerCode || "N/A"}
                       </span>
-                    </div>
-                    <p className="mt-1 break-words text-sm font-semibold text-slate-500">
-                      {selectedLoan.id} / {formatCurrency(selectedLoan.amount)}
-                    </p>
-                    <p className="mt-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold leading-6 text-blue-800">
-                      {selectedLoanNextStep}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:min-w-[360px]">
-                    <div className="rounded-lg bg-bank-surface px-3 py-2">
-                      <p className="text-xs font-bold uppercase text-slate-500">EMI</p>
-                      <p className="mt-1 font-black text-slate-950">
-                        {formatCurrency(selectedLoan.emiAmount || 0)}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-bank-surface px-3 py-2">
-                      <p className="text-xs font-bold uppercase text-slate-500">Rate</p>
-                      <p className="mt-1 font-black text-slate-950">
-                        {selectedLoan.annualInterestRate}% p.a.
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-bank-surface px-3 py-2">
-                      <p className="text-xs font-bold uppercase text-slate-500">Tenure</p>
-                      <p className="mt-1 font-black text-slate-950">
-                        {selectedLoan.tenureMonths || selectedLoan.remainingTenureMonths || 0} mo
-                      </p>
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-bank-card-border font-mono">
+                        ID: {selectedLoan.id}
+                      </span>
+                      <span className="rounded-full bg-bank-surface px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-bank-card-border">
+                        {selectedLoan.loanTypeLabel}
+                      </span>
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusStyles[selectedLoan.status] || statusStyles.submitted}`}>
+                        {statusLabel(selectedLoan.status).toUpperCase()}
+                      </span>
+                      {selectedLoan.eligibilityScore !== undefined && (
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${scoreTone.bg} ${scoreTone.text} ring-1 ${scoreTone.ring}`}>
+                          {scoreTone.label} score
+                        </span>
+                      )}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLoanId("")}
+                    className="btn-secondary shrink-0 justify-center px-4 py-2 cursor-pointer shadow-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50"
+                  >
+                    <X size={17} />
+                    Close
+                  </button>
                 </div>
+              </div>
 
-                <LoanTimeline loan={selectedLoan} />
-
-                <div className="mt-5 overflow-x-auto border-t border-bank-card-border pt-4">
-                  <div className="flex min-w-max gap-2">
-                    {selectedLoanTabs.map((tab) => (
+              {/* Segmented Control Navigation */}
+              <div className="border-b border-bank-card-border bg-white px-6 py-4 flex shrink-0 text-left">
+                <div className="flex bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60 shadow-inner w-fit">
+                  {selectedLoanTabs.map((tab) => {
+                    const TabIcon = tabIcons[tab.key] || ClipboardList;
+                    const isActive = selectedLoanTab === tab.key;
+                    return (
                       <button
                         key={tab.key}
                         type="button"
                         onClick={() => setSelectedLoanTab(tab.key)}
-                        className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
-                          selectedLoanTab === tab.key
-                            ? "bg-bank-accent text-white shadow-sm"
-                            : "bg-bank-surface text-slate-600 hover:bg-white hover:text-bank-accent"
+                        className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                          isActive
+                            ? "bg-white text-blue-700 shadow-sm ring-1 ring-black/5"
+                            : "text-slate-500 hover:text-slate-900"
                         }`}
                       >
-                        {tab.label}
+                        <TabIcon size={14} className={isActive ? "text-blue-600" : "text-slate-400"} />
+                        <span>{tab.label}</span>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               </div>
+
+              {/* Modal Scrollable Content Container */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50 text-left">
+              {selectedLoanNextStep && (
+                <div className={`rounded-xl border px-4 py-3 text-sm font-bold leading-6 ${
+                  selectedLoan.status === "rejected"
+                    ? "border-red-100 bg-red-50 text-red-800"
+                    : selectedLoan.additionalInfoRequested
+                      ? "border-amber-100 bg-amber-50 text-amber-800"
+                      : selectedLoan.status === "approved" || selectedLoan.status === "closed"
+                        ? "border-emerald-100 bg-emerald-50 text-emerald-800"
+                        : "border-blue-100 bg-blue-50 text-blue-800"
+                }`}>
+                  {selectedLoanNextStep}
+                </div>
+              )}
 
               {selectedLoanTab === "overview" && (
                 <>
-              <div className="rounded-xl border border-bank-card-border bg-white p-4 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
-                      {selectedLoan.loanTypeLabel}
-                    </p>
-                    <h3 className="mt-1 text-2xl font-bold text-slate-950">
-                      Requested amount {formatCurrency(selectedLoan.amount)}
-                    </h3>
-                    <p className="mt-1 text-sm font-semibold text-slate-500">
-                      Final eligibility is confirmed after document verification and manager approval.
-                    </p>
-                  </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyles[selectedLoan.status] || statusStyles.submitted}`}>
-                    {statusLabel(selectedLoan.status)}
-                  </span>
+                {/* Summary Cards Grid */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {summaryCards.map((card) => {
+                    const CardIcon = card.icon;
+                    return (
+                      <div key={card.label} className={`relative overflow-hidden rounded-xl border p-4 transition-all hover:shadow-sm duration-200 ${card.tone}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{card.label}</p>
+                            <p className="mt-2.5 break-words text-xl font-black leading-tight text-slate-900">{card.value}</p>
+                          </div>
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-black/5 ${card.iconColor}`}>
+                            <CardIcon size={18} />
+                          </span>
+                        </div>
+                        <p className="mt-3.5 line-clamp-1 text-xs font-semibold text-slate-500">{card.helper}</p>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold leading-6 text-blue-800">
-                  Based on your current profile, this application is{" "}
-                  {String(selectedLoan.eligibilityRecommendation || "under review").toLowerCase()}.
-                  The estimated interest rate is {selectedLoan.annualInterestRate}% per year.
-                </div>
-              </div>
 
-              <div className="metric-grid mt-4">
-                <MetricTile
-                  label="Estimated Rate"
-                  value={`${selectedLoan.annualInterestRate}% p.a.`}
-                  tone="success"
-                />
-                <MetricTile label="Monthly EMI" value={formatCurrency(selectedLoan.emiAmount)} tone="accent" />
-                <MetricTile
-                  label="Requested Amount"
-                  value={formatCurrency(selectedLoan.amount)}
-                />
-                <MetricTile
-                  label="Total Interest"
-                  value={formatCurrency(selectedLoan.totalInterest)}
-                  tone="warning"
-                />
-                <MetricTile
-                  label="Total Repayment"
-                  value={formatCurrency(selectedLoan.totalRepayment)}
-                />
-                <MetricTile
-                  label="Profile Status"
-                  value={selectedLoan.eligibilityRecommendation || "Under review"}
-                  tone={selectedLoan.eligibilityScore >= 65 ? "success" : "warning"}
-                />
-              </div>
+                {/* Main Specification & Underwriting Split Layout */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.75fr_1.25fr]">
+                  {/* Left Column: Loan profile & notes */}
+                  <div className="space-y-6">
+                    <div className="rounded-xl border border-bank-card-border bg-white p-6 shadow-sm">
+                      <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3.5">
+                        <BadgeIndianRupee size={18} className="text-blue-600" />
+                        Loan Specifications & Lifecycle
+                      </h3>
+                      <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Financial Terms</h4>
+                          <div className="space-y-3">
+                            {profileDetails.map((item) => (
+                              <div key={item.label} className="flex justify-between items-center text-sm border-b border-slate-50 pb-2">
+                                <span className="font-semibold text-slate-500">{item.label}</span>
+                                <span className="font-bold text-slate-900">{item.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Lifecycle & Compliance</h4>
+                          <div className="space-y-3">
+                            {lifecycleDetails.map((item) => (
+                              <div key={item.label} className="flex justify-between items-center text-sm border-b border-slate-50 pb-2">
+                                <span className="font-semibold text-slate-500">{item.label}</span>
+                                <span className="font-bold text-slate-900">{item.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Reviewer & Underwriter Notes */}
+                    {(selectedLoan.purpose || selectedLoan.rejectionReason || selectedLoan.managerNote) && (
+                      <div className="rounded-xl border border-bank-card-border bg-white p-6 shadow-sm">
+                        <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
+                          Reviewer & Underwriter Notes
+                        </h3>
+                        <div className="space-y-3">
+                          {selectedLoan.purpose && (
+                            <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">Stated Purpose of Loan</p>
+                              <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-700">{selectedLoan.purpose}</p>
+                            </div>
+                          )}
+                          {(selectedLoan.rejectionReason || selectedLoan.managerNote) && (
+                            <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">Decision Remarks</p>
+                              <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-700">{selectedLoan.rejectionReason || selectedLoan.managerNote}</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Lifecycle progress timeline */}
+                    <div className="rounded-xl border border-bank-card-border bg-white p-6 shadow-sm">
+                      <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
+                        Application Lifecycle Timeline
+                      </h3>
+                      <LoanTimeline loan={selectedLoan} />
+                    </div>
+                  </div>
+
+                  {/* Right Column: Underwriting details */}
+                  <div className="rounded-xl border border-bank-card-border bg-white p-6 shadow-sm h-fit">
+                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3.5">
+                      <Gauge size={18} className={scoreTone.text} />
+                      Underwriting Eligibility
+                    </h3>
+                    <div className="mt-4 flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500">Total Eligibility Score</p>
+                        <p className={`text-4xl font-black mt-1 ${scoreTone.text}`}>{selectedLoan.eligibilityScore || 0}/100</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs font-semibold text-slate-500">FOIR Limit</p>
+                        <p className="text-lg font-black text-slate-800 mt-1">{selectedLoan.eligibilityDetails?.foir ?? "N/A"}%</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${scoreTone.bar}`}
+                        style={{ width: `${Math.max(4, Math.min(100, Number(selectedLoan.eligibilityScore || 0)))}%` }}
+                      />
+                    </div>
+                    <p className="mt-3 text-xs font-semibold leading-relaxed text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100/50">
+                      {getScoreReason(selectedLoan)}
+                    </p>
+
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mt-6 mb-3">Score Metrics</h4>
+                    <div className="space-y-4">
+                      {Object.entries(selectedLoan.eligibilityDetails?.componentScores || {}).map(([key, value]) => {
+                        const weights = selectedLoan.eligibilityDetails?.scoreWeights || defaultLoanScoreWeights;
+                        const maxScore = Number(weights[key] || defaultLoanScoreWeights[key] || 0);
+                        const percent = maxScore > 0 ? Math.round((Number(value || 0) / maxScore) * 100) : 0;
+
+                        return (
+                          <div key={key} className="text-xs">
+                            <div className="flex justify-between items-center font-bold text-slate-700 mb-1">
+                              <span>{loanScoreLabels[key] || formatDetailLabel(key)}</span>
+                              <span className="text-slate-900">{value} / {maxScore}</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-bank-accent"
+                                style={{ width: `${clampPercent(percent)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               {Object.entries(selectedLoan.supportingDetails || {}).filter(([, value]) => value).length > 0 && (
                 <div className="mt-4 rounded-xl border border-bank-card-border bg-white p-4">
                   <p className="font-bold text-slate-950">Supporting Details</p>
@@ -1873,7 +2166,6 @@ const Loans = () => {
               </div>
                 </>
               )}
-            </SectionCard>
 
             {selectedLoanTab === "documents" && selectedLoanDocuments.length > 0 && (
               <SectionCard
@@ -2283,7 +2575,9 @@ const Loans = () => {
               </div>
                 </SectionCard>
               )}
-          </section>
+              </div>
+            </aside>
+          </div>
         )}
       </PageContent>
     </DashboardLayout>

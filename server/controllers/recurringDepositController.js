@@ -372,7 +372,7 @@ const createRecurringDeposit = async (req, res) => {
             eligibilityDetails: eligibility.details,
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       await writeDepositRequestNotifications({
@@ -465,7 +465,7 @@ const postMonthlyInstallment = async (req, res) => {
               displaySubtitle: `Penalty applied for ${rd.rdNumber}`,
             },
           ],
-          { session }
+          { session, ordered: true }
         );
 
         rd.missedInstallments += 1;
@@ -526,7 +526,7 @@ const postMonthlyInstallment = async (req, res) => {
             displaySubtitle: `Auto-debit successful for ${rd.rdNumber}`,
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       rd.installmentsPaid += 1;
@@ -643,7 +643,7 @@ const requestPrematureWithdrawal = async (req, res) => {
             },
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       await writeDepositRequestNotifications({

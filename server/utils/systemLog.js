@@ -15,7 +15,7 @@ const writeSystemLog = async (payload, options = {}) => {
         metadata: payload.metadata || {},
       },
     ],
-    options
+    { ...options, ordered: true }
   );
 
   return log;

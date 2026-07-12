@@ -59,7 +59,7 @@ const ensureBankSettlementAccount = async ({ session } = {}) => {
           status: 'active',
         },
       ],
-      session ? { session } : undefined
+      { session, ordered: true }
     );
 
     account = createdAccount;

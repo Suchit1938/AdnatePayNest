@@ -403,32 +403,20 @@ Regards,
 Team AdnatePayNest
 Our Technology, Your Trust`,
     html: `
-      <div style="font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;">
-        <div style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
-          <div style="background:#0f172a;color:#ffffff;padding:18px 22px;">
-            <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bfdbfe;text-align:center;">Adnate PayNest</p>
-            <h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;">Customer profile updated</h1>
-          </div>
-          <div style="padding:22px;">
-            <p>Dear ${escapeHtml(customer.name)},</p>
-            <p>Your AdnatePayNest customer profile details were updated by <strong>${escapeHtml(updatedBy || 'the bank administrator')}</strong>.</p>
-            <p><strong>Customer ID:</strong> ${escapeHtml(customer.customerId)}</p>
-            <table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin:18px 0;">
-              <thead>
-                <tr style="background:#f8fafc;">
-                  <th style="padding:10px;text-align:left;color:#475569;">Field</th>
-                  <th style="padding:10px;text-align:left;color:#475569;">Previous</th>
-                  <th style="padding:10px;text-align:left;color:#475569;">Updated</th>
-                </tr>
-              </thead>
-              <tbody>${htmlRows}</tbody>
-            </table>
-            <p>If you requested this change, no further action is required.</p>
-            <p>If any detail looks incorrect, please contact AdnatePayNest support immediately.</p>
-            <p>Regards,<br /><strong>Team AdnatePayNest</strong><br />Our Technology, Your Trust</p>
-          </div>
-        </div>
-      </div>
+      <p>Dear ${escapeHtml(customer.name)},</p>
+      <p>Your AdnatePayNest customer profile details were updated by <strong>${escapeHtml(updatedBy || 'the bank administrator')}</strong>.</p>
+      <p><strong>Customer ID:</strong> <code>${escapeHtml(customer.customerId)}</code></p>
+      <table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin:18px 0;">
+        <thead>
+          <tr style="background:#f8fafc;">
+            <th style="padding:10px;text-align:left;color:#475569;font-size:13px;text-transform:uppercase;letter-spacing:0.05em;border-bottom:2px solid #e2e8f0;">Field</th>
+            <th style="padding:10px;text-align:left;color:#475569;font-size:13px;text-transform:uppercase;letter-spacing:0.05em;border-bottom:2px solid #e2e8f0;">Previous</th>
+            <th style="padding:10px;text-align:left;color:#475569;font-size:13px;text-transform:uppercase;letter-spacing:0.05em;border-bottom:2px solid #e2e8f0;">Updated</th>
+          </tr>
+        </thead>
+        <tbody>${htmlRows}</tbody>
+      </table>
+      <p style="color:#64748b;font-size:14px;margin-top:16px;">If you requested this change, no further action is required. If any detail looks incorrect, please contact support immediately.</p>
     `,
   });
 };
@@ -1027,47 +1015,65 @@ Regards,
 Team AdnatePayNest
 Our Technology, Your Trust`,
       html: `
-        <div style="font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;">
-          <div style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
-            <div style="background:#0f172a;color:#ffffff;padding:18px 22px;">
-              <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bfdbfe;text-align:center;">Adnate PayNest</p>
-              <h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;">Your account has been created</h1>
-            </div>
-            <div style="padding:22px;">
-              <p>Dear ${escapeHtml(user.name)},</p>
-              <p>Welcome to <strong>AdnatePayNest</strong>.</p>
-              <p>Your account has been successfully created. Please find your account details below:</p>
-              <ul style="line-height:1.8;">
-                <li><strong>Customer ID:</strong> ${escapeHtml(generatedCustomerId)}</li>
-                <li><strong>Registered Mobile Number:</strong> ${escapeHtml(normalizedPhone)}</li>
-                <li><strong>Account Number:</strong> ${escapeHtml(generatedAccountNumber)}</li>
-                <li><strong>Account Type:</strong> ${escapeHtml(accountType)}</li>
-                <li><strong>Account Tier:</strong> ${escapeHtml(tierDisplayName)}</li>
-                <li><strong>Opening Balance:</strong> ${escapeHtml(formatCurrency(account.balance))}</li>
-              </ul>
-              ${selectedAccountOdDetail ? `
-                <div style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;padding:14px 16px;margin:16px 0;">
-                  <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#1d4ed8;text-transform:uppercase;">Selected account OD facility</p>
-                  <p style="margin:0;font-size:15px;color:#0f172a;"><strong>${escapeHtml(selectedAccountOdDetail[0])}:</strong> ${escapeHtml(selectedAccountOdDetail[1])}</p>
-                </div>
-              ` : ''}
-              <p>Your account is classified under the <strong>${escapeHtml(tierDisplayName)} Tier</strong>. Please find your tier details below:</p>
-              <ul style="line-height:1.8;">
-                ${htmlTierDetails}
-              </ul>
-              <p><strong>Account Type OD Policy</strong></p>
-              <ul style="line-height:1.8;">
-                ${htmlAccountTypeOdDetails}
-              </ul>
-              <p>Your temporary password has been generated using the following format:</p>
-              <p style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:12px 14px;"><strong>First 5 letters of your first name + @ + Last 5 digits of your registered mobile number</strong></p>
-              <p><strong>Example:</strong> If your first name is <strong>XYZPQR</strong> and your registered mobile number is <strong>1234567890</strong>, your temporary password will be <strong>XYZPQ@67890</strong>.</p>
-              <p>For security reasons, please log in and change your password immediately after your first login.</p>
-              <p>If any of the above details are incorrect, please contact the AdnatePayNest support team.</p>
-              <p>Regards,<br /><strong>Team AdnatePayNest</strong><br />Our Technology, Your Trust</p>
-            </div>
+        <p>Dear ${escapeHtml(user.name)},</p>
+        <p>Welcome to <strong>AdnatePayNest</strong>. Your account has been successfully created. Please find your account details below:</p>
+        
+        <table role="presentation" style="width:100%;border-collapse:collapse;margin:20px 0;">
+          <tr>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;width:40%;">Customer ID</td>
+            <td style="padding:12px 0;color:#0f172a;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;"><code>${escapeHtml(generatedCustomerId)}</code></td>
+          </tr>
+          <tr>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;">Registered Mobile</td>
+            <td style="padding:12px 0;color:#0f172a;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;">${escapeHtml(normalizedPhone)}</td>
+          </tr>
+          <tr>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;">Account Number</td>
+            <td style="padding:12px 0;color:#0f172a;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;"><code>${escapeHtml(generatedAccountNumber)}</code></td>
+          </tr>
+          <tr>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;">Account Type</td>
+            <td style="padding:12px 0;color:#0f172a;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;">${escapeHtml(accountType)}</td>
+          </tr>
+          <tr>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;">Account Tier</td>
+            <td style="padding:12px 0;color:#0f172a;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;"><span style="background-color:#eff6ff;color:#0057b8;padding:2px 8px;border-radius:4px;font-size:13px;font-weight:700;">${escapeHtml(tierDisplayName)}</span></td>
+          </tr>
+          <tr>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;">Opening Balance</td>
+            <td style="padding:12px 0;color:#059669;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;">${escapeHtml(formatCurrency(account.balance))}</td>
+          </tr>
+        </table>
+
+        ${selectedAccountOdDetail ? `
+          <div style="border:1px solid #bfdbfe;background-color:#eff6ff;border-left:4px solid #1d4ed8;border-radius:8px;padding:16px;margin:20px 0;">
+            <p style="margin:0 0 6px;font-size:12px;font-weight:700;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.05em;">Selected Account Overdraft Facility</p>
+            <p style="margin:0;font-size:14px;color:#1e293b;"><strong>${escapeHtml(selectedAccountOdDetail[0])}:</strong> ${escapeHtml(selectedAccountOdDetail[1])}</p>
           </div>
+        ` : ''}
+
+        <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0057b8;border-radius:8px;padding:16px;margin:20px 0;">
+          <p style="margin:0 0 10px;font-size:12px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.05em;">Your ${escapeHtml(tierDisplayName)} Tier Limits</p>
+          <ul style="margin:0;padding-left:20px;line-height:1.8;color:#475569;font-size:14px;">
+            ${htmlTierDetails}
+          </ul>
         </div>
+
+        <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0057b8;border-radius:8px;padding:16px;margin:20px 0;">
+          <p style="margin:0 0 10px;font-size:12px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.05em;">Account Type OD Policy</p>
+          <ul style="margin:0;padding-left:20px;line-height:1.8;color:#475569;font-size:14px;">
+            ${htmlAccountTypeOdDetails}
+          </ul>
+        </div>
+
+        <div style="border:1px solid #fecdd3;background-color:#fff1f2;border-left:4px solid #e11d48;border-radius:8px;padding:16px;margin:20px 0;">
+          <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#be123c;text-transform:uppercase;letter-spacing:0.05em;">Temporary Password Notice</p>
+          <p style="margin:0 0 8px;font-size:14px;color:#4c0519;">Your temporary password is formatted as: <strong>First 5 letters of your first name (uppercase) + @ + Last 5 digits of your registered mobile number</strong></p>
+          <p style="margin:0;font-size:13px;color:#be123c;"><strong>Example:</strong> If your name is XYZPQR and mobile is 1234567890, password will be: <code>XYZPQ@67890</code></p>
+        </div>
+
+        <p style="font-weight:700;color:#e11d48;margin-top:20px;font-size:14px;">For security reasons, please log in and change your password immediately after your first login.</p>
+        <p style="color:#64748b;font-size:13px;margin-top:4px;">If any details look incorrect, please contact the support team immediately.</p>
       `,
     });
     emailDelivery = delivery.sent

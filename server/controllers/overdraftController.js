@@ -146,7 +146,7 @@ const payOffOverdraft = async (req, res) => {
           displaySubtitle: `${overdraftAccount.accountType} overdraft principal paid: ${principalPayment}. Interest paid: ${interestPaid}.`,
         },
       ],
-      { session }
+      { session, ordered: true }
     );
 
     await writeSystemLog(

@@ -60,39 +60,41 @@ const sendDetailedTransferEmail = async ({
       .map(
         (line) => `
           <tr>
-            <td style="padding:8px 10px;color:#64748b;border-bottom:1px solid #e2e8f0;">${escapeHtml(line.label)}</td>
-            <td style="padding:8px 10px;color:#0f172a;font-weight:700;border-bottom:1px solid #e2e8f0;">${escapeHtml(line.value)}</td>
+            <td style="padding:12px 0;color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid #f1f5f9;text-transform:uppercase;letter-spacing:0.04em;">${escapeHtml(line.label)}</td>
+            <td style="padding:12px 0;color:#0f172a;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9;text-align:right;">${escapeHtml(line.value)}</td>
           </tr>`
       )
       .join('');
+
+  const isCredit = /credit|received|credited/i.test(amountLabel);
+  const highlightBg = isCredit ? '#f0fdf4' : '#fff1f2';
+  const highlightBorder = isCredit ? '#bbf7d0' : '#fecdd3';
+  const highlightColor = isCredit ? '#16a34a' : '#e11d48';
 
   return sendEmail({
     to,
     subject,
     text,
     html: `
-      <div style="font-family:Arial,sans-serif;background:#f8fafc;padding:22px;color:#0f172a;">
-        <div style="max-width:720px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
-          <div style="background:#0f172a;color:#ffffff;padding:18px 22px;">
-            <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bfdbfe;">AdnatePayNest Transaction Alert</p>
-            <h1 style="margin:8px 0 0;font-size:22px;line-height:1.3;">${escapeHtml(subject)}</h1>
-          </div>
-          <div style="padding:22px;">
-            <p style="margin:0 0 10px;">Hello ${escapeHtml(greetingName)},</p>
-            <p style="margin:0 0 16px;color:#334155;line-height:1.6;">${escapeHtml(intro)}</p>
-            <div style="background:#ecfdf5;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin:18px 0;">
-              <div style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#047857;font-weight:700;">${escapeHtml(amountLabel)}</div>
-              <div style="font-size:28px;line-height:1.25;color:#047857;font-weight:800;margin-top:4px;">${escapeHtml(formatMoney(amount))}</div>
-            </div>
-            <h2 style="font-size:16px;margin:20px 0 8px;color:#0f172a;">Transaction Details</h2>
-            <table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">${makeRows(detailLines)}</table>
-            <h2 style="font-size:16px;margin:22px 0 8px;color:#0f172a;">Balance Tracking</h2>
-            <table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">${makeRows(balanceLines)}</table>
-            <p style="margin:18px 0 0;color:#475569;line-height:1.6;">This balance view is specific to your account for this transaction.</p>
-            <p style="margin:18px 0 0;">Regards,<br /><strong>Team AdnatePayNest</strong></p>
-          </div>
-        </div>
+      <p>Hello ${escapeHtml(greetingName)},</p>
+      <p style="color:#334155;line-height:1.6;">${escapeHtml(intro)}</p>
+      
+      <div style="background-color:${highlightBg};border:1px solid ${highlightBorder};border-radius:12px;padding:20px;margin:20px 0;text-align:center;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:${highlightColor};font-weight:700;">${escapeHtml(amountLabel)}</div>
+        <div style="font-size:32px;line-height:1.25;color:${highlightColor};font-weight:800;margin-top:4px;">${escapeHtml(formatMoney(amount))}</div>
       </div>
+
+      <h3 style="font-size:13px;margin:24px 0 8px;color:#475569;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">Transaction Details</h3>
+      <table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+        ${makeRows(detailLines)}
+      </table>
+
+      <h3 style="font-size:13px;margin:24px 0 8px;color:#475569;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">Balance Tracking</h3>
+      <table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+        ${makeRows(balanceLines)}
+      </table>
+
+      <p style="color:#64748b;font-size:14px;margin-top:16px;">This balance view is specific to your account for this transaction.</p>
     `,
   });
 };
@@ -119,7 +121,7 @@ const sendApprovalDecisionEmail = async ({ customer, approval, transaction, stat
     to: customer.email,
     subject,
     text: [...lines, '', 'Regards,', 'Adnate PayNest'].join('\n'),
-    html: `${lines.map((line) => `<p>${line}</p>`).join('')}<p>Regards,<br />Adnate PayNest</p>`,
+    html: lines.map((line) => `<p>${line}</p>`).join(''),
   });
 };
 

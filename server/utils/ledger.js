@@ -35,7 +35,7 @@ const writeLedgerEntries = async (entries = [], options = {}) => {
     metadata: entry.metadata || {},
   }));
 
-  return LedgerEntry.create(rows, options);
+  return LedgerEntry.create(rows, { ...options, ordered: true });
 };
 
 module.exports = { writeLedgerEntries };

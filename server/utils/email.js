@@ -350,6 +350,7 @@ const sendMailWithGmailApi = async ({ from, to, subject, text, html, attachments
     messageId: result.id,
   };
 };
+
 const getLogoAttachment = () =>
   fs.existsSync(logoPath)
     ? {
@@ -377,27 +378,121 @@ const buildHtmlFromText = (text) => {
     .join('');
 };
 
-const addLogoToHtml = (html, text) => {
-  const bodyHtml = html || buildHtmlFromText(text);
+const cleanHtml = (html) => {
+  if (!html) return '';
 
-  if (!bodyHtml || bodyHtml.includes(`cid:${logoCid}`)) {
-    return bodyHtml;
+  let cleaned = html.trim();
+
+  // 1. Check for standard double-wrapper: outer background div + card div + padding div
+  // E.g., <div ...><div ...><div ...padding:22px... > CORE CONTENT </div></div></div>
+  const paddingDivRegex = /<div style="padding:\s*(?:22px|24px)\s*;?">([\s\S]*)<\/div>\s*<\/div>\s*<\/div>/i;
+  let match = cleaned.match(paddingDivRegex);
+  if (match) {
+    cleaned = match[1].trim();
+  } else {
+    // Check if it's the simpler single wrapper div
+    // E.g., <div style="font-family:Arial,sans-serif;color:#0f172a;"> CORE CONTENT </div>
+    const simpleDivRegex = /<div style="font-family:Arial,sans-serif;color:#0f172a;">([\s\S]*)<\/div>/i;
+    match = cleaned.match(simpleDivRegex);
+    if (match) {
+      cleaned = match[1].trim();
+    }
   }
 
-  const logoAttachment = getLogoAttachment();
+  // 2. Strip redundant signatures like "Regards, ... Adnate PayNest"
+  cleaned = cleaned.replace(/<p style="margin:18px 0 0;">Regards,<br \/><strong>Team AdnatePayNest<\/strong><\/p>/gi, '');
+  cleaned = cleaned.replace(/<p>Regards,<br \/>Adnate PayNest<\/p>/gi, '');
+  cleaned = cleaned.replace(/<p>Regards,<br \/><strong>Adnate PayNest<\/strong><\/p>/gi, '');
+  cleaned = cleaned.replace(/<p>Regards,<br \/><strong>Team AdnatePayNest<\/strong><br \/>Our Technology, Your Trust<\/p>/gi, '');
+  cleaned = cleaned.replace(/<p style="margin-top:18px;color:#475569;">Please keep these limits in mind[\s\S]*Regards,<br \/><strong>Adnate PayNest<\/strong><\/p>/gi, '<p style="margin-top:18px;color:#475569;">Please keep these limits in mind while using transfers and overdraft facilities. Monthly OD usage resets at the start of the next month.</p>');
 
-  if (!logoAttachment) {
-    return bodyHtml;
-  }
+  return cleaned.trim();
+};
 
-  return `
-    <div style="font-family:Arial,sans-serif;">
-      <div style="text-align:center;margin:0 0 16px;">
-        <img src="cid:${logoCid}" alt="AdnatePayNest" style="width:76px;height:76px;border-radius:999px;display:inline-block;" />
-      </div>
-      ${bodyHtml}
-    </div>
-  `;
+const wrapInPremiumTemplate = (subject, html, text) => {
+  const innerContent = html ? cleanHtml(html) : buildHtmlFromText(text);
+
+  const logoHtml = getLogoAttachment()
+    ? `<img src="cid:${logoCid}" alt="Adnate PayNest Logo" width="48" height="48" style="display:block;border-radius:50%;" />`
+    : `<div style="width:48px;height:48px;border-radius:50%;background-color:#0057b8;color:#ffffff;font-size:18px;font-weight:800;line-height:48px;text-align:center;display:inline-block;">AP</div>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f8fafc;padding:40px 16px;">
+    <tr>
+      <td align="center" valign="top">
+        <!-- Main Card -->
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:580px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(15, 23, 42, 0.03);">
+          <!-- Top Accent Bar -->
+          <tr>
+            <td style="background-color:#0057b8;height:4px;font-size:1px;line-height:1px;">&nbsp;</td>
+          </tr>
+          <!-- Branded Header -->
+          <tr>
+            <td style="padding:32px 32px 16px;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td width="48" valign="middle">
+                    ${logoHtml}
+                  </td>
+                  <td style="padding-left:12px;" valign="middle">
+                    <span style="font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#0057b8;display:block;">Adnate PayNest</span>
+                    <span style="font-size:11px;color:#64748b;display:block;margin-top:1px;">Online Banking Services</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Divider line -->
+          <tr>
+            <td style="padding:0 32px;">
+              <div style="border-top:1px solid #f1f5f9;line-height:1px;font-size:1px;">&nbsp;</div>
+            </td>
+          </tr>
+          <!-- Heading / Subject -->
+          <tr>
+            <td style="padding:24px 32px 0;">
+              <h1 style="margin:0;font-size:22px;font-weight:700;color:#0f172a;line-height:1.3;letter-spacing:-0.015em;">${escapeHtml(subject)}</h1>
+            </td>
+          </tr>
+          <!-- Body Content -->
+          <tr>
+            <td align="left" valign="top" style="padding:20px 32px 32px;color:#334155;font-size:15px;line-height:1.6;">
+              ${innerContent}
+            </td>
+          </tr>
+          <!-- Divider -->
+          <tr>
+            <td style="padding:0 32px;">
+              <div style="border-top:1px solid #f1f5f9;line-height:1px;font-size:1px;">&nbsp;</div>
+            </td>
+          </tr>
+          <!-- Footer Disclaimer -->
+          <tr>
+            <td style="padding:24px 32px 32px;background-color:#fafafa;text-align:left;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td style="font-size:12px;color:#64748b;line-height:1.6;">
+                    <p style="margin:0 0 12px;font-weight:600;color:#475569;">Security Note</p>
+                    <p style="margin:0 0 16px;">This is a secure, automated notification regarding your Adnate PayNest account. Adnate Bank will never ask for your password, PIN, or full card details in an email.</p>
+                    <p style="margin:0;font-size:11px;color:#94a3b8;">&copy; 2026 Adnate PayNest. All rights reserved. Registered address: Adnate Bank Tower, Mumbai, India.</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 };
 
 const addLogoAttachment = (attachments = []) => {
@@ -417,7 +512,7 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
     const message = 'Email API or SMTP settings are missing.';
 
     if (isLocalEmailFallbackEnabled()) {
-      return logLocalEmail({ to, subject, text, html }, message);
+      return logLocalEmail({ to, subject, text, html: wrapInPremiumTemplate(subject, html, text) }, message);
     }
 
     console.warn(`Email skipped: ${message}`);
@@ -429,13 +524,16 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
   }
 
   const from = hasGmailApiConfig() ? gmailUser() : emailFrom();
+  const finalHtml = wrapInPremiumTemplate(subject, html, text);
+  const finalAttachments = addLogoAttachment(attachments);
+
   const commonMailOptions = {
     from,
     to,
     subject,
     text,
-    html,
-    attachments,
+    html: finalHtml,
+    attachments: finalAttachments,
   };
 
   try {
@@ -446,16 +544,10 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
     } else if (hasResendConfig()) {
       info = await sendMailWithResend(commonMailOptions);
     } else {
-      const smtpMailOptions = {
-        ...commonMailOptions,
-        html: addLogoToHtml(html, text),
-        attachments: addLogoAttachment(attachments),
-      };
-
       try {
-        info = await sendMailWithConfiguredTransport(smtpMailOptions);
+        info = await sendMailWithConfiguredTransport(commonMailOptions);
       } catch (error) {
-        info = await sendMailWithFallbackTransport(smtpMailOptions, error);
+        info = await sendMailWithFallbackTransport(commonMailOptions, error);
       }
     }
 
@@ -467,7 +559,7 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
     const failureMessage = error.response || error.message || 'Email provider rejected the message.';
 
     if (isLocalEmailFallbackEnabled()) {
-      return logLocalEmail({ to, subject, text, html }, failureMessage);
+      return logLocalEmail({ to, subject, text, html: finalHtml }, failureMessage);
     }
 
     console.warn('Email send failed:', {
@@ -485,4 +577,4 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
   }
 };
 
-module.exports = { sendEmail };
+module.exports = { sendEmail, wrapInPremiumTemplate };

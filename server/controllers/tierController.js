@@ -308,49 +308,39 @@ ${policyLines}
 
 Account type OD rules:
 ${accountTypeOdLines}
-
 Regards,
 Adnate PayNest`,
     html: `
-      <div style="font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;line-height:1.5;">
-        <div style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
-          <div style="background:#0f172a;color:#ffffff;padding:18px 22px;">
-            <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bfdbfe;">Adnate PayNest</p>
-            <h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;">Tier policy updated</h1>
-          </div>
-          <div style="padding:22px;">
-            <p style="margin-top:0;">Hello ${escapeHtml(customer.name)},</p>
-            <p>Your <strong>${escapeHtml(tier.label)}</strong> tier policy was updated by ${escapeHtml(updatedByName)}.</p>
+      <p style="margin-top:0;">Hello ${escapeHtml(customer.name)},</p>
+      <p>Your <strong>${escapeHtml(tier.label)}</strong> tier policy was updated by ${escapeHtml(updatedByName)}.</p>
 
-            <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:12px;padding:14px 16px;margin:18px 0;">
-              <p style="margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#1d4ed8;">What changed</p>
-              ${changedHtml}
-            </div>
+      <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:12px;padding:14px 16px;margin:18px 0;">
+        <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#1d4ed8;">What changed</p>
+        ${changedHtml}
+      </div>
 
-            <div style="margin:20px 0;">
-              <p style="margin:0 0 10px;font-size:16px;font-weight:800;color:#0f172a;">Account type OD policy</p>
-              ${odRulesChanged ? '<p style="margin:0 0 12px;color:#047857;font-weight:700;">Overdraft rules were updated. Please review the current account-wise limits below.</p>' : '<p style="margin:0 0 12px;color:#475569;">Current account-wise overdraft rules are shown below.</p>'}
-              <div style="display:block;">
-                ${accountTypeOdCards}
-              </div>
-            </div>
-
-            <p style="margin:20px 0 10px;font-size:16px;font-weight:800;color:#0f172a;">Complete current policy</p>
-            <table style="border-collapse:collapse;width:100%;font-size:14px;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
-              <thead>
-                <tr>
-                  <th align="left" style="padding:12px;background:#f8fafc;border-bottom:1px solid #e5e7eb;">Policy detail</th>
-                  <th align="left" style="padding:12px;background:#f8fafc;border-bottom:1px solid #e5e7eb;">Current value</th>
-                  <th align="left" style="padding:12px;background:#f8fafc;border-bottom:1px solid #e5e7eb;">Status</th>
-                </tr>
-              </thead>
-              <tbody>${policyTableRows}</tbody>
-            </table>
-            <p style="margin-top:18px;color:#475569;">Please keep these limits in mind while using transfers and overdraft facilities. Monthly OD usage resets at the start of the next month.</p>
-            <p>Regards,<br /><strong>Adnate PayNest</strong></p>
-          </div>
+      <div style="margin:24px 0;">
+        <h3 style="margin:0 0 10px;font-size:15px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.03em;">Account Type OD Policy</h3>
+        ${odRulesChanged ? '<p style="margin:0 0 12px;color:#059669;font-weight:700;font-size:14px;">Overdraft rules were updated. Please review the current account-wise limits below.</p>' : '<p style="margin:0 0 12px;color:#475569;font-size:14px;">Current account-wise overdraft rules are shown below.</p>'}
+        <div style="display:block;">
+          ${accountTypeOdCards}
         </div>
       </div>
+
+      <div style="margin:24px 0;">
+        <h3 style="margin:0 0 10px;font-size:15px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.03em;">Complete Current Policy</h3>
+        <table role="presentation" style="border-collapse:collapse;width:100%;font-size:14px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+          <thead>
+            <tr style="background-color:#f8fafc;">
+              <th align="left" style="padding:12px;color:#475569;border-bottom:2px solid #e2e8f0;font-weight:700;">Policy Detail</th>
+              <th align="left" style="padding:12px;color:#475569;border-bottom:2px solid #e2e8f0;font-weight:700;">Current Value</th>
+              <th align="left" style="padding:12px;color:#475569;border-bottom:2px solid #e2e8f0;font-weight:700;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${policyTableRows}</tbody>
+        </table>
+      </div>
+      <p style="margin-top:18px;color:#64748b;font-size:14px;">Please keep these limits in mind while using transfers and overdraft facilities. Monthly OD usage resets at the start of the next month.</p>
     `,
   };
 };

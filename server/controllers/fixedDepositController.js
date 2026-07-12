@@ -399,7 +399,7 @@ const createFixedDeposit = async (req, res) => {
             eligibilityDetails: eligibility.details,
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       await writeDepositRequestNotifications({
@@ -577,7 +577,7 @@ const requestPrematureWithdrawal = async (req, res) => {
             calculation: withdrawal,
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       await writeDepositRequestNotifications({
@@ -673,7 +673,7 @@ const requestMaturityPayout = async (req, res) => {
             displaySubtitle: 'Maturity amount credited',
           },
         ],
-        { session }
+        { session, ordered: true }
       );
 
       await syncCustomerAccounts(customer, { session });

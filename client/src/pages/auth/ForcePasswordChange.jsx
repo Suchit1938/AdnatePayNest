@@ -120,7 +120,7 @@ const ForcePasswordChange = () => {
         </div>
 
         <p className="mt-5 text-sm font-medium leading-6 text-slate-500">
-          Your temporary onboarding password must be replaced before using your account.
+          Your temporary onboarding password must be replaced before using your account. The temporary password has already been shared to your registered email address.
         </p>
 
         <form onSubmit={step === "details" ? sendOtp : verifyOtp} className="mt-6 space-y-5">
