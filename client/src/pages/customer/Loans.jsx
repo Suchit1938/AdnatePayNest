@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
+  AlertTriangle,
   BadgeIndianRupee,
   Calculator,
   CalendarClock,
@@ -13,6 +15,7 @@ import {
   Upload,
   Send,
   WalletCards,
+  MessageSquareText,
   X,
 } from "lucide-react";
 
@@ -380,7 +383,25 @@ const tabIcons = {
 const Loans = () => {
   const toast = useToast();
   const { user } = useAuth();
+
+  const doesLoanNeedInfo = (l) =>
+    l.additionalInfoRequested ||
+    (l.documents || []).some((doc) => doc.reviewStatus === "additional_info_required");
+
+  const getLoanManagerNote = (l) => {
+    if (l.additionalInfoRequested && l.managerNote) return l.managerNote;
+    const docWithNote = (l.documents || []).find(
+      (doc) => doc.reviewStatus === "additional_info_required"
+    );
+    if (docWithNote) {
+      return `${docWithNote.documentType}: ${docWithNote.managerNote}`;
+    }
+    return l.managerNote || "Manager requested more information.";
+  };
+
   const [loans, setLoans] = useState([]);
+  const [customerReply, setCustomerReply] = useState("");
+  const [newDocType, setNewDocType] = useState("Income Proof");
   const [loanRules, setLoanRules] = useState({
     loanTypes: [],
     emiPenaltyPolicy: {
@@ -405,7 +426,21 @@ const Loans = () => {
   const [isPostingPartPayment, setIsPostingPartPayment] = useState(false);
   const [isForeclosing, setIsForeclosing] = useState(false);
   const [selectedLoanTab, setSelectedLoanTab] = useState("overview");
-  const [activeLoanPageTab, setActiveLoanPageTab] = useState("apply");
+
+  const location = useLocation();
+  const [activeLoanPageTab, setActiveLoanPageTab] = useState(() => {
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (tab === "loans" || tab === "apply" || tab === "calculator") return tab;
+    return "apply";
+  });
+
+  useEffect(() => {
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (tab === "loans" || tab === "apply" || tab === "calculator") {
+      setActiveLoanPageTab(tab);
+    }
+  }, [location.search]);
+
   const [selectedPaymentAccountNumber, setSelectedPaymentAccountNumber] = useState("");
   const loanActionLocks = useRef({
     emi: false,
@@ -426,7 +461,12 @@ const Loans = () => {
   const hasMultipleCustomerAccounts = customerAccounts.length > 1;
   const loadLoans = useCallback(() =>
     api.get("/loans").then(({ data }) => {
-      setLoans(data.loans || []);
+      const fetchedLoans = data.loans || [];
+      setLoans(fetchedLoans);
+      const infoRequestedLoan = fetchedLoans.find((l) => l.additionalInfoRequested);
+      if (infoRequestedLoan) {
+        setSelectedLoanId(infoRequestedLoan.id);
+      }
       setLoanRules({
         loanTypes: [],
         emiPenaltyPolicy: {
@@ -562,9 +602,10 @@ const Loans = () => {
   const amortizationPagination = usePaginatedRows(selectedLoanAmortizationRows);
   const canManageRepayment = selectedLoan?.status === "disbursed";
   const isApprovedAwaitingDisbursal = selectedLoan?.status === "approved";
+
   const selectedLoanNextStep = selectedLoan
-    ? selectedLoan.additionalInfoRequested
-      ? selectedLoan.managerNote || "Manager requested more information."
+    ? doesLoanNeedInfo(selectedLoan)
+      ? getLoanManagerNote(selectedLoan)
       : selectedLoan.status === "rejected"
         ? selectedLoan.rejectionReason || "Application was rejected after review."
         : selectedLoan.status === "submitted"
@@ -652,6 +693,7 @@ const Loans = () => {
   const selectedLoanTabs = selectedLoan
     ? [
         { key: "overview", label: "Overview" },
+        { key: "submitted_docs", label: `Supporting Documents (${(selectedLoan.documents || []).length})` },
         ...(selectedLoanDocuments.length > 0
           ? [{ key: "documents", label: `Documents (${selectedLoanDocuments.length})` }]
           : []),
@@ -1086,6 +1128,139 @@ const Loans = () => {
     }
 
     return null;
+  };
+
+  const handleResubmitDocument = async (doc, file) => {
+    if (!file) return;
+
+    const MAX_LOAN_DOCUMENT_SIZE = 2 * 1024 * 1024;
+    const ALLOWED_LOAN_DOCUMENT_MIME_TYPES = new Set([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+    ]);
+
+    if (!ALLOWED_LOAN_DOCUMENT_MIME_TYPES.has(file.type)) {
+      toast.error("Upload only PDF, JPG, or PNG documents.");
+      return;
+    }
+
+    if (file.size > MAX_LOAN_DOCUMENT_SIZE) {
+      toast.error("File size cannot exceed 2 MB.");
+      return;
+    }
+
+    const toastId = toast.loading(`Uploading replacement for ${doc.documentType}...`);
+
+    try {
+      const uploadedDoc = await uploadLoanDocumentDirectly({
+        documentType: doc.documentType,
+        fileName: file.name,
+        mimeType: file.type,
+        size: file.size,
+        file: file,
+      });
+
+      if (!uploadedDoc) {
+        throw new Error("Direct upload failed.");
+      }
+
+      const { data } = await api.patch(`/loans/${selectedLoanId}/documents/${doc.id || doc._id}/resubmit`, {
+        fileName: uploadedDoc.fileName,
+        fileUrl: uploadedDoc.fileUrl,
+        storedFileName: uploadedDoc.storedFileName,
+        mimeType: uploadedDoc.mimeType,
+        size: uploadedDoc.size,
+      });
+
+      toast.dismissToast(toastId);
+      toast.success(data.message || "Document resubmitted successfully.");
+      
+      await loadLoans();
+    } catch (error) {
+      toast.dismissToast(toastId);
+      console.error("Document resubmission failed:", error);
+      toast.error(error.response?.data?.message || error.message || "Failed to upload replacement document. Please try again.");
+    }
+  };
+
+  const handleUploadNewDocument = async (file) => {
+    if (!file) return;
+
+    const MAX_LOAN_DOCUMENT_SIZE = 2 * 1024 * 1024;
+    const ALLOWED_LOAN_DOCUMENT_MIME_TYPES = new Set([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+    ]);
+
+    if (!ALLOWED_LOAN_DOCUMENT_MIME_TYPES.has(file.type)) {
+      toast.error("Upload only PDF, JPG, or PNG documents.");
+      return;
+    }
+
+    if (file.size > MAX_LOAN_DOCUMENT_SIZE) {
+      toast.error("File size cannot exceed 2 MB.");
+      return;
+    }
+
+    const toastId = toast.loading(`Uploading additional document ${newDocType}...`);
+
+    try {
+      const uploadedDoc = await uploadLoanDocumentDirectly({
+        documentType: newDocType,
+        fileName: file.name,
+        mimeType: file.type,
+        size: file.size,
+        file: file,
+      });
+
+      if (!uploadedDoc) {
+        throw new Error("Direct upload failed.");
+      }
+
+      const { data } = await api.post(`/loans/${selectedLoanId}/documents`, {
+        documentType: newDocType,
+        fileName: uploadedDoc.fileName,
+        fileUrl: uploadedDoc.fileUrl,
+        storedFileName: uploadedDoc.storedFileName,
+        mimeType: uploadedDoc.mimeType,
+        size: uploadedDoc.size,
+      });
+
+      toast.dismissToast(toastId);
+      toast.success(data.message || "Additional document uploaded successfully.");
+      
+      await loadLoans();
+    } catch (error) {
+      toast.dismissToast(toastId);
+      console.error("Additional document upload failed:", error);
+      toast.error(error.response?.data?.message || error.message || "Failed to upload document. Please try again.");
+    }
+  };
+
+  const handleSubmitReply = async () => {
+    if (!customerReply.trim()) {
+      toast.error("Please enter a response message.");
+      return;
+    }
+
+    const toastId = toast.loading("Sending response to manager...");
+
+    try {
+      const { data } = await api.patch(`/loans/${selectedLoanId}/reply`, {
+        customerReply,
+      });
+
+      toast.dismissToast(toastId);
+      toast.success(data.message || "Clarification response sent successfully.");
+      setCustomerReply("");
+      await loadLoans();
+    } catch (error) {
+      toast.dismissToast(toastId);
+      console.error("Clarification response failed:", error);
+      toast.error(error.response?.data?.message || error.message || "Failed to send response. Please try again.");
+    }
   };
 
   const submitLoan = async (event) => {
@@ -1833,16 +2008,22 @@ const Loans = () => {
                     }}
                     className={`relative overflow-hidden rounded-xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
                       selectedLoan?.id === loan.id
-                        ? "border-blue-200 bg-blue-50/60"
-                        : "border-bank-card-border bg-white"
+                        ? doesLoanNeedInfo(loan)
+                          ? "border-amber-300 bg-amber-50/60 ring-1 ring-amber-200"
+                          : "border-blue-200 bg-blue-50/60"
+                        : doesLoanNeedInfo(loan)
+                          ? "border-amber-200 bg-amber-50/30 ring-1 ring-amber-100"
+                          : "border-bank-card-border bg-white"
                     }`}
                   >
                     <div className={`absolute inset-x-0 top-0 h-1.5 ${
                       loan.status === "rejected"
                         ? "bg-red-500"
-                        : loan.status === "approved" || loan.status === "disbursed" || loan.status === "closed"
-                          ? "bg-emerald-500"
-                          : "bg-blue-500"
+                        : doesLoanNeedInfo(loan)
+                          ? "bg-amber-500"
+                          : loan.status === "approved" || loan.status === "disbursed" || loan.status === "closed"
+                            ? "bg-emerald-500"
+                            : "bg-blue-500"
                     }`} />
 
                     <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-[1.4fr_1fr_auto] md:items-center">
@@ -1865,6 +2046,12 @@ const Loans = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                        {doesLoanNeedInfo(loan) && (
+                          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800 animate-pulse flex items-center gap-1">
+                            <AlertTriangle size={12} />
+                            Action Required
+                          </span>
+                        )}
                         <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyles[loan.status] || statusStyles.submitted}`}>
                           {statusLabel(loan.status)}
                         </span>
@@ -1874,17 +2061,26 @@ const Loans = () => {
                       </div>
                     </div>
 
-                    {selectedLoan?.id === loan.id && (loan.additionalInfoRequested || loan.rejectionReason) && (
+                    {(doesLoanNeedInfo(loan) || (selectedLoan?.id === loan.id && loan.rejectionReason)) && (
                       <div className="mt-4">
-                        {loan.additionalInfoRequested && (
-                          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700">
-                            {loan.managerNote || "Manager requested more information."}
-                          </p>
+                        {doesLoanNeedInfo(loan) && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900">
+                            <p className="flex items-center gap-1.5 font-black text-amber-850">
+                              <AlertTriangle size={15} />
+                              Manager Information Request
+                            </p>
+                            <p className="mt-1 font-semibold pl-5 leading-relaxed">
+                              {getLoanManagerNote(loan)}
+                            </p>
+                          </div>
                         )}
-                        {loan.rejectionReason && (
-                          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-                            {loan.rejectionReason}
-                          </p>
+                        {selectedLoan?.id === loan.id && loan.rejectionReason && (
+                          <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 text-sm text-red-900">
+                            <p className="font-black text-red-800">Application Rejected</p>
+                            <p className="mt-1 font-semibold leading-relaxed">
+                              Reason: {loan.rejectionReason}
+                            </p>
+                          </div>
                         )}
                       </div>
                     )}
@@ -1948,43 +2144,75 @@ const Loans = () => {
 
               {/* Segmented Control Navigation */}
               <div className="border-b border-bank-card-border bg-white px-6 py-4 flex shrink-0 text-left">
-                <div className="flex bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60 shadow-inner w-fit">
-                  {selectedLoanTabs.map((tab) => {
-                    const TabIcon = tabIcons[tab.key] || ClipboardList;
-                    const isActive = selectedLoanTab === tab.key;
-                    return (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => setSelectedLoanTab(tab.key)}
-                        className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 cursor-pointer ${
-                          isActive
-                            ? "bg-white text-blue-700 shadow-sm ring-1 ring-black/5"
-                            : "text-slate-500 hover:text-slate-900"
-                        }`}
-                      >
-                        <TabIcon size={14} className={isActive ? "text-blue-600" : "text-slate-400"} />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                  <div className="flex bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200/60 shadow-inner w-fit">
+                    {selectedLoanTabs.map((tab) => {
+                      const TabIcon = tabIcons[tab.key] || ClipboardList;
+                      const isActive = selectedLoanTab === tab.key;
+                      const isTabActionRequired = tab.key === "submitted_docs" && doesLoanNeedInfo(selectedLoan);
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setSelectedLoanTab(tab.key)}
+                          className={`relative inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                            isActive
+                              ? isTabActionRequired
+                                ? "bg-amber-100 text-amber-900 shadow-sm ring-1 ring-amber-300"
+                                : "bg-white text-blue-700 shadow-sm ring-1 ring-black/5"
+                              : isTabActionRequired
+                                ? "bg-amber-50 text-amber-700 hover:bg-amber-100/50"
+                                : "text-slate-500 hover:text-slate-900"
+                          }`}
+                        >
+                          <TabIcon size={14} className={isActive ? (isTabActionRequired ? "text-amber-700" : "text-blue-600") : (isTabActionRequired ? "text-amber-500 animate-pulse" : "text-slate-400")} />
+                          <span>{tab.label}</span>
+                          {isTabActionRequired && (
+                            <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
               </div>
 
               {/* Modal Scrollable Content Container */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50 text-left">
               {selectedLoanNextStep && (
-                <div className={`rounded-xl border px-4 py-3 text-sm font-bold leading-6 ${
-                  selectedLoan.status === "rejected"
-                    ? "border-red-100 bg-red-50 text-red-800"
-                    : selectedLoan.additionalInfoRequested
-                      ? "border-amber-100 bg-amber-50 text-amber-800"
+                doesLoanNeedInfo(selectedLoan) ? (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm">
+                    <div className="flex items-center gap-2 font-black text-amber-850">
+                      <AlertTriangle className="text-amber-600 shrink-0 animate-pulse" size={18} />
+                      Action Required: Information Requested
+                    </div>
+                    <p className="mt-2 font-semibold pl-6 leading-relaxed text-amber-850">
+                      {selectedLoanNextStep}
+                    </p>
+                    {selectedLoanTab !== "submitted_docs" && (
+                      <div className="mt-3 pl-6">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLoanTab("submitted_docs")}
+                          className="inline-flex items-center gap-1 text-xs font-black text-amber-700 hover:text-amber-950 hover:underline cursor-pointer bg-transparent border-0 p-0"
+                        >
+                          Go to Supporting Documents & Reply Note →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className={`rounded-xl border px-4 py-3 text-sm font-bold leading-6 ${
+                    selectedLoan.status === "rejected"
+                      ? "border-red-100 bg-red-50 text-red-800"
                       : selectedLoan.status === "approved" || selectedLoan.status === "closed"
                         ? "border-emerald-100 bg-emerald-50 text-emerald-800"
                         : "border-blue-100 bg-blue-50 text-blue-800"
-                }`}>
-                  {selectedLoanNextStep}
-                </div>
+                  }`}>
+                    {selectedLoanNextStep}
+                  </div>
+                )
               )}
 
               {selectedLoanTab === "overview" && (
@@ -2166,6 +2394,190 @@ const Loans = () => {
               </div>
                 </>
               )}
+
+            {selectedLoanTab === "submitted_docs" && (
+              <div className="space-y-6">
+                {/* Reply Form */}
+                {doesLoanNeedInfo(selectedLoan) && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm text-left">
+                    <h4 className="text-sm font-bold text-amber-900 flex items-center gap-1.5">
+                      <MessageSquareText size={16} className="text-amber-600" />
+                      Reply / Send Clarification Details
+                    </h4>
+                    <p className="mt-1 text-xs font-semibold text-amber-850 leading-relaxed">
+                      Write an explanation or reply message to the bank manager regarding this information request.
+                    </p>
+                    <div className="mt-3">
+                      <textarea
+                        rows={3}
+                        value={customerReply}
+                        onChange={(e) => setCustomerReply(e.target.value)}
+                        placeholder="Type your message to the manager here..."
+                        className="w-full rounded-lg border border-amber-200 p-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div className="mt-2.5 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleSubmitReply}
+                        className="btn-primary px-4 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                      >
+                        <Send size={12} className="inline mr-1" />
+                        Send Reply Note
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Submitted Supporting Documents List */}
+                <SectionCard
+                  title="Submitted Supporting Documents"
+                  subtitle="Review your uploaded documents, verification status, and re-upload files if requested by the manager."
+                  icon={FileText}
+                >
+                  <div className="grid grid-cols-1 gap-4">
+                    {(selectedLoan.documents || []).length === 0 ? (
+                      <EmptyState message="No supporting documents uploaded for this loan." />
+                    ) : (
+                      (selectedLoan.documents || []).map((doc) => {
+                        const isActionRequired = doc.reviewStatus === "additional_info_required";
+                        return (
+                          <div
+                            key={doc.id || doc._id}
+                            className={`rounded-xl border p-4 transition-all duration-200 shadow-sm bg-white ${
+                              isActionRequired
+                                ? "border-amber-200 bg-amber-50/20 shadow-amber-50/50"
+                                : doc.reviewStatus === "verified"
+                                  ? "border-emerald-100 bg-emerald-50/5"
+                                  : "border-bank-card-border"
+                            }`}
+                          >
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-base font-black text-slate-950">
+                                    {doc.documentType}
+                                  </p>
+                                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                    doc.reviewStatus === "verified"
+                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      : doc.reviewStatus === "pending"
+                                        ? "bg-blue-50 text-blue-700 border border-blue-200 animate-pulse"
+                                        : doc.reviewStatus === "additional_info_required"
+                                          ? "bg-amber-100 text-amber-850 border border-amber-300 animate-pulse"
+                                          : "bg-slate-50 text-slate-750 border border-slate-200"
+                                  }`}>
+                                    {doc.reviewStatus === "additional_info_required"
+                                      ? "Action Required"
+                                      : doc.reviewStatus === "verified"
+                                        ? "Verified"
+                                        : doc.reviewStatus === "pending"
+                                          ? "Pending Verification"
+                                          : String(doc.reviewStatus || "").replaceAll("_", " ").toUpperCase()}
+                                  </span>
+                                </div>
+                                <p className="mt-1 break-all text-sm font-semibold text-slate-500">
+                                  {doc.fileName}
+                                </p>
+                                {doc.size > 0 && (
+                                  <p className="mt-0.5 text-xs font-semibold text-slate-400">
+                                    {(doc.size / 1024 / 1024).toFixed(2)} MB
+                                  </p>
+                                )}
+
+                                {isActionRequired && doc.managerNote && (
+                                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                                    <p className="flex items-center gap-1.5 font-black text-amber-850">
+                                      <AlertTriangle size={15} className="text-amber-600" />
+                                      Feedback from Manager
+                                    </p>
+                                    <p className="mt-1 font-semibold pl-5 leading-relaxed">
+                                      {doc.managerNote}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
+                                {doc.fileUrl && (
+                                  <a
+                                    href={getUploadUrl(doc.fileUrl)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1"
+                                  >
+                                    <FileText size={14} />
+                                    View Current
+                                  </a>
+                                )}
+
+                                {isActionRequired && (
+                                  <label className="btn-primary cursor-pointer px-3 py-1.5 text-xs inline-flex items-center gap-1 relative">
+                                    <Upload size={14} />
+                                    Upload Replacement
+                                    <input
+                                      type="file"
+                                      accept=".pdf,.jpg,.jpeg,.png"
+                                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                                      onChange={(e) => handleResubmitDocument(doc, e.target.files?.[0])}
+                                    />
+                                  </label>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </SectionCard>
+
+                {/* Upload New Additional Document Widget */}
+                {["submitted", "under_review"].includes(selectedLoan.status) && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left shadow-sm">
+                    <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <Upload size={16} className="text-slate-600" />
+                      Upload New Additional Document
+                    </h4>
+                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                      If you need to submit new/extra files not listed above (e.g. Tax Returns or Pay Slips), you can add them here.
+                    </p>
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1.5fr_1fr] sm:items-center">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                          Document Type
+                        </label>
+                        <select
+                          value={newDocType}
+                          onChange={(e) => setNewDocType(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-bank-accent"
+                        >
+                          <option value="Income Proof">Income Proof (Salary Slip/ITR)</option>
+                          <option value="Address Proof">Address Proof (Utility Bill/Rent Agreement)</option>
+                          <option value="Identity Proof">Identity Proof (PAN/Aadhar/Passport)</option>
+                          <option value="Bank Statement">Bank Statement</option>
+                          <option value="Employment Proof">Employment Verification Letter</option>
+                          <option value="Tax Return">Tax Return (Form 16/ITR)</option>
+                          <option value="Other">Other Document</option>
+                        </select>
+                      </div>
+                      <div className="sm:pt-5">
+                        <label className="btn-secondary w-full cursor-pointer py-2.5 text-xs inline-flex justify-center items-center gap-1.5 relative border bg-white hover:bg-slate-50">
+                          <Upload size={14} />
+                          Choose File & Upload
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                            onChange={(e) => handleUploadNewDocument(e.target.files?.[0])}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {selectedLoanTab === "documents" && selectedLoanDocuments.length > 0 && (
               <SectionCard

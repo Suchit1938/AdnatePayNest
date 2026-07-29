@@ -1464,6 +1464,7 @@ const serializeLoan = (loan, activeLoanCount = loan.eligibilityDetails?.activeLo
   additionalInfoRequested: loan.additionalInfoRequested,
   managerNote: loan.managerNote,
   rejectionReason: loan.rejectionReason,
+  customerReply: loan.customerReply,
   assignedManagerId: loan.assignedManager?._id || loan.assignedManager || '',
   reviewedById: loan.reviewedBy?._id || loan.reviewedBy || '',
   reviewedBy: loan.reviewedBy?.name,
@@ -2044,6 +2045,190 @@ const reviewLoanDocument = async (req, res) => {
 
   res.json({
     message: 'Document review updated.',
+    loan: await serializeLoanWithActiveLoanCount(responseLoan),
+  });
+};
+
+const resubmitLoanDocument = async (req, res) => {
+  const { fileName, fileUrl, storedFileName, mimeType, size, dataUrl } = req.body;
+
+  if (!fileName || (!fileUrl && !dataUrl)) {
+    return res.status(400).json({ message: 'Valid document details are required' });
+  }
+
+  const loan = await Loan.findOne({ loanId: req.params.id })
+    .populate('customer', 'name customerId')
+    .populate('reviewedBy', 'name');
+
+  if (!loan) return res.status(404).json({ message: 'Loan application not found' });
+
+  if (String(loan.customer?._id || loan.customer) !== String(req.user._id)) {
+    return res.status(403).json({ message: 'Unauthorized to update this loan application' });
+  }
+
+  if (!['submitted', 'under_review'].includes(loan.status)) {
+    return res.status(400).json({ message: 'Only active or under-review applications can be updated' });
+  }
+
+  const document = loan.documents.id(req.params.documentId);
+
+  if (!document) {
+    return res.status(404).json({ message: 'Loan document not found' });
+  }
+
+  document.fileName = fileName;
+  document.fileUrl = fileUrl || '';
+  document.storedFileName = storedFileName || '';
+  document.mimeType = mimeType || '';
+  document.size = size || 0;
+  document.dataUrl = dataUrl || '';
+  document.reviewStatus = 'pending';
+  document.managerNote = '';
+  document.uploadedAt = new Date();
+
+  const otherDocsNeedInfo = loan.documents.some(
+    (doc) => String(doc._id) !== String(document._id) && doc.reviewStatus === 'additional_info_required'
+  );
+  if (!otherDocsNeedInfo) {
+    loan.additionalInfoRequested = false;
+  }
+
+  await loan.save();
+
+  await writeSystemLog({
+    action: 'loan.document.resubmitted',
+    message: `${req.user.name} uploaded replacement for ${document.documentType} for loan ${loan.loanId}.`,
+    actor: req.user._id,
+    actorName: req.user.name,
+    entityType: 'Loan',
+    entityId: loan.loanId,
+    severity: 'info',
+    metadata: {
+      loanId: loan.loanId,
+      documentId: document._id,
+      documentType: document.documentType,
+    },
+  });
+
+  const responseLoan = await Loan.findById(loan._id)
+    .populate('customer', 'name customerId')
+    .populate('reviewedBy', 'name')
+    .populate('documents.reviewedBy', 'name');
+
+  res.json({
+    message: 'Document resubmitted successfully.',
+    loan: await serializeLoanWithActiveLoanCount(responseLoan),
+  });
+};
+
+const addLoanDocument = async (req, res) => {
+  const { documentType, fileName, fileUrl, storedFileName, mimeType, size, dataUrl } = req.body;
+
+  if (!documentType || !fileName || (!fileUrl && !dataUrl)) {
+    return res.status(400).json({ message: 'Valid document details are required' });
+  }
+
+  const loan = await Loan.findOne({ loanId: req.params.id })
+    .populate('customer', 'name customerId')
+    .populate('reviewedBy', 'name');
+
+  if (!loan) return res.status(404).json({ message: 'Loan application not found' });
+
+  if (String(loan.customer?._id || loan.customer) !== String(req.user._id)) {
+    return res.status(403).json({ message: 'Unauthorized to update this loan application' });
+  }
+
+  if (!['submitted', 'under_review'].includes(loan.status)) {
+    return res.status(400).json({ message: 'Only active or under-review applications can be updated' });
+  }
+
+  loan.documents.push({
+    documentType,
+    fileName,
+    fileUrl: fileUrl || '',
+    storedFileName: storedFileName || '',
+    mimeType: mimeType || '',
+    size: size || 0,
+    dataUrl: dataUrl || '',
+    reviewStatus: 'pending',
+    managerNote: '',
+    uploadedAt: new Date(),
+  });
+
+  await loan.save();
+
+  await writeSystemLog({
+    action: 'loan.document.added',
+    message: `${req.user.name} added supporting document ${documentType} for loan ${loan.loanId}.`,
+    actor: req.user._id,
+    actorName: req.user.name,
+    entityType: 'Loan',
+    entityId: loan.loanId,
+    severity: 'info',
+    metadata: {
+      loanId: loan.loanId,
+      documentType,
+    },
+  });
+
+  const responseLoan = await Loan.findById(loan._id)
+    .populate('customer', 'name customerId')
+    .populate('reviewedBy', 'name')
+    .populate('documents.reviewedBy', 'name');
+
+  res.json({
+    message: 'Additional document uploaded successfully.',
+    loan: await serializeLoanWithActiveLoanCount(responseLoan),
+  });
+};
+
+const replyToManager = async (req, res) => {
+  const { customerReply } = req.body;
+
+  if (customerReply === undefined || customerReply === null) {
+    return res.status(400).json({ message: 'Reply content is required' });
+  }
+
+  const loan = await Loan.findOne({ loanId: req.params.id })
+    .populate('customer', 'name customerId')
+    .populate('reviewedBy', 'name');
+
+  if (!loan) return res.status(404).json({ message: 'Loan application not found' });
+
+  if (String(loan.customer?._id || loan.customer) !== String(req.user._id)) {
+    return res.status(403).json({ message: 'Unauthorized to update this loan application' });
+  }
+
+  if (!['submitted', 'under_review'].includes(loan.status)) {
+    return res.status(400).json({ message: 'Only active or under-review applications can be replied to' });
+  }
+
+  loan.customerReply = String(customerReply).trim();
+  loan.additionalInfoRequested = false;
+
+  await loan.save();
+
+  await writeSystemLog({
+    action: 'loan.reply.customer',
+    message: `${req.user.name} replied to information request for loan ${loan.loanId}.`,
+    actor: req.user._id,
+    actorName: req.user.name,
+    entityType: 'Loan',
+    entityId: loan.loanId,
+    severity: 'info',
+    metadata: {
+      loanId: loan.loanId,
+      customerReply,
+    },
+  });
+
+  const responseLoan = await Loan.findById(loan._id)
+    .populate('customer', 'name customerId')
+    .populate('reviewedBy', 'name')
+    .populate('documents.reviewedBy', 'name');
+
+  res.json({
+    message: 'Response message sent to bank manager successfully.',
     loan: await serializeLoanWithActiveLoanCount(responseLoan),
   });
 };
@@ -3380,4 +3565,7 @@ module.exports = {
   runMonthlyRepaymentProcessing,
   reviewLoanDocument,
   reviewLoan,
+  resubmitLoanDocument,
+  addLoanDocument,
+  replyToManager,
 };

@@ -10,30 +10,44 @@ const authClearedMessages = {
   TOKEN_INVALID: "Your session could not be verified. Please sign in again.",
 };
 
+const getAuthKeys = () => {
+  const isStaffPath = window.location.pathname.startsWith("/manager") || window.location.pathname.startsWith("/admin");
+  return {
+    tokenKey: isStaffPath ? "adnate-staff-token" : "adnate-token",
+    userKey: isStaffPath ? "adnate-staff-user" : "adnate-user",
+  };
+};
+
 export const AuthProvider = ({ children }) => {
   const toast = useToast();
   const [user, setUser] = useState(() => {
-    const storedUser = localStorage.getItem("adnate-user");
+    const { userKey } = getAuthKeys();
+    const storedUser = localStorage.getItem(userKey);
     return storedUser ? JSON.parse(storedUser) : null;
   });
-  const [token, setToken] = useState(() => localStorage.getItem("adnate-token"));
+  const [token, setToken] = useState(() => {
+    const { tokenKey } = getAuthKeys();
+    return localStorage.getItem(tokenKey);
+  });
 
   useEffect(() => {
+    const { userKey } = getAuthKeys();
     if (user) {
-      localStorage.setItem("adnate-user", JSON.stringify(user));
+      localStorage.setItem(userKey, JSON.stringify(user));
       return;
     }
 
-    localStorage.removeItem("adnate-user");
+    localStorage.removeItem(userKey);
   }, [user]);
 
   useEffect(() => {
+    const { tokenKey } = getAuthKeys();
     if (token) {
-      localStorage.setItem("adnate-token", token);
+      localStorage.setItem(tokenKey, token);
       return;
     }
 
-    localStorage.removeItem("adnate-token");
+    localStorage.removeItem(tokenKey);
   }, [token]);
 
   useEffect(() => {
@@ -99,7 +113,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(async () => {
-    const currentToken = localStorage.getItem("adnate-token");
+    const { tokenKey } = getAuthKeys();
+    const currentToken = localStorage.getItem(tokenKey);
 
     setUser(null);
     setToken(null);

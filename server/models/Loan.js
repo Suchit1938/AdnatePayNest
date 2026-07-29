@@ -476,6 +476,11 @@ const loanSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    customerReply: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     rejectionReason: {
       type: String,
       trim: true,

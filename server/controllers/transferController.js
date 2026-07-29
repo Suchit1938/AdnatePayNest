@@ -775,12 +775,7 @@ const getTransactions = async (req, res) => {
 
 const createTransfer = async (req, res) => {
   const {
-    beneficiaryId,
-    amount,
-    remarks = '',
-    fromAccountNumber,
-    toAccountNumber,
-    idempotencyKey: rawIdempotencyKey,
+    beneficiaryId,amount,remarks = '',fromAccountNumber,toAccountNumber,idempotencyKey: rawIdempotencyKey,
   } = req.body;
   const transferAmount = toWholeRupees(amount);
   const idempotencyKey = normalizeIdempotencyKey(rawIdempotencyKey);

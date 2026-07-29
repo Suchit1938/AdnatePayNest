@@ -12,6 +12,9 @@ const {
   processMonthlyRepayments,
   reviewLoanDocument,
   reviewLoan,
+  resubmitLoanDocument,
+  addLoanDocument,
+  replyToManager,
 } = require('../controllers/loanController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/roleMiddleware');
@@ -25,6 +28,9 @@ router.post('/process-due-emis', protect, authorize('manager', 'admin'), process
 router.post('/process-monthly-repayments', protect, authorize('manager', 'admin'), processMonthlyRepayments);
 router.patch('/:id/review', protect, authorize('manager'), reviewLoan);
 router.patch('/:id/documents/:documentId', protect, authorize('manager'), reviewLoanDocument);
+router.patch('/:id/documents/:documentId/resubmit', protect, authorize('customer'), resubmitLoanDocument);
+router.post('/:id/documents', protect, authorize('customer'), addLoanDocument);
+router.patch('/:id/reply', protect, authorize('customer'), replyToManager);
 router.patch('/:id/disburse', protect, authorize('manager'), disburseLoan);
 router.patch('/:id/emis/:emiNumber/pay', protect, authorize('customer'), payLoanEmi);
 router.post('/:id/part-payments', protect, authorize('customer'), makePartPayment);

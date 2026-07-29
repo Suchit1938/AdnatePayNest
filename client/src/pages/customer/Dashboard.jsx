@@ -1,4 +1,4 @@
-﻿import {
+import {
   AlertTriangle,
   ArrowLeftRight,
   BadgeIndianRupee,
@@ -77,7 +77,15 @@ const Dashboard = () => {
     getCustomerOverdraftSummary(user);
   const pendingRequests = user?.pendingRequests || 0;
 
-  const pendingLoans = loans.filter((loan) => ["submitted", "under_review"].includes(loan.status));
+  const doesLoanNeedInfo = (l) =>
+    l.additionalInfoRequested ||
+    (l.documents || []).some((doc) => doc.reviewStatus === "additional_info_required");
+
+  const loansWithInfoRequest = loans.filter(doesLoanNeedInfo);
+  const pendingLoansWithoutInfoRequest = loans.filter(
+    (loan) => ["submitted", "under_review"].includes(loan.status) && !doesLoanNeedInfo(loan)
+  );
+
   const investmentRows = [
     ...fixedDeposits.map((fd) => ({
       id: fd.id,
@@ -128,14 +136,23 @@ const Dashboard = () => {
       action: "Repay now",
       path: "/overdraft",
     },
-    pendingLoans.length > 0 && {
+    loansWithInfoRequest.length > 0 && {
+      key: "loans-info-requested",
+      title: "Action Required: Loan Info Requested",
+      detail: `The bank manager has requested additional details or documents for your loan application${loansWithInfoRequest.length === 1 ? "" : "s"}.`,
+      tone: "warning",
+      icon: AlertTriangle,
+      action: "View Request",
+      path: "/loans?tab=loans",
+    },
+    pendingLoansWithoutInfoRequest.length > 0 && {
       key: "pending-loans",
       title: "Loan application in review",
-      detail: `${pendingLoans.length} application${pendingLoans.length === 1 ? "" : "s"} waiting for status updates.`,
+      detail: `${pendingLoansWithoutInfoRequest.length} application${pendingLoansWithoutInfoRequest.length === 1 ? "" : "s"} waiting for status updates.`,
       tone: "info",
       icon: BadgeIndianRupee,
       action: "Track loans",
-      path: "/loans",
+      path: "/loans?tab=loans",
     },
     nearMaturityInvestments.length > 0 && {
       key: "maturity-soon",

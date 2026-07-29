@@ -32,7 +32,10 @@ import {
   X,
   ChevronRight,
   Copy,
+  RefreshCw,
+  MessageSquareText,
 } from "lucide-react";
+
 import { useNavigate, useParams } from "react-router-dom";
 
 import StatsCard from "../../components/dashboard/StatsCard";
@@ -542,7 +545,7 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
                   </div>
 
                   {/* Manager Notes Card */}
-                  {(loan.purpose || loan.rejectionReason || loan.managerNote) && (
+                  {(loan.purpose || loan.rejectionReason || loan.managerNote || loan.customerReply) && (
                     <div className="rounded-2xl border border-bank-card-border bg-white p-6 shadow-sm">
                       <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
                         Reviewer & Underwriter Notes
@@ -554,6 +557,12 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
                             <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-700">{loan.purpose}</p>
                           </div>
                         )}
+                        {loan.customerReply && (
+                          <div className="rounded-xl bg-amber-50/50 p-4 border border-amber-100">
+                            <p className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-700">Customer Reply Message</p>
+                            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-amber-900">{loan.customerReply}</p>
+                          </div>
+                        )}
                         {(loan.rejectionReason || loan.managerNote) && (
                           <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
                             <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">Decision Remarks</p>
@@ -563,6 +572,7 @@ const PortfolioLoanDetailsDrawer = ({ loan, onClose }) => {
                       </div>
                     </div>
                   )}
+
                 </div>
 
                 {/* Right Column: Underwriting details */}
@@ -3830,10 +3840,22 @@ function ManagerDashboard() {
                   <div className="flex lg:justify-end">
                     <button
                       type="button"
-                      onClick={() => {
-                        setExpandedLoanId(isExpanded ? "" : loan.id);
-                        setLoanReview(null);
-                        setLoanDocumentReview(null);
+                      onClick={async () => {
+                        if (isExpanded) {
+                          setExpandedLoanId("");
+                        } else {
+                          setExpandedLoanId(loan.id);
+                          setLoanReview(null);
+                          setLoanDocumentReview(null);
+                          try {
+                            const { data } = await api.get("/loans");
+                            if (data?.loans) {
+                              setLoans(data.loans);
+                            }
+                          } catch (err) {
+                            console.error("Failed to refresh loan details:", err);
+                          }
+                        }
                       }}
                       className="btn-secondary w-full justify-center whitespace-nowrap px-4 py-2 lg:w-auto"
                     >
@@ -3869,8 +3891,32 @@ function ManagerDashboard() {
 
                         {loan.purpose && (
                           <p className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-semibold leading-6 text-blue-800">
-                            {loan.purpose}
+                            <strong>Stated Purpose:</strong> {loan.purpose}
                           </p>
+                        )}
+
+                        {loan.managerNote && (
+                          <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 text-left shadow-sm">
+                            <h4 className="text-xs font-black uppercase tracking-[0.12em] text-blue-700 flex items-center gap-1.5">
+                              <FileText size={14} className="text-blue-600" />
+                              Previous Manager Information Request Note
+                            </h4>
+                            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-700">
+                              {loan.managerNote}
+                            </p>
+                          </div>
+                        )}
+
+                        {loan.customerReply && (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-left shadow-sm">
+                            <h4 className="text-xs font-black uppercase tracking-[0.12em] text-amber-700 flex items-center gap-1.5">
+                              <MessageSquareText size={14} className="text-amber-600 animate-pulse" />
+                              Customer Explanation Reply
+                            </h4>
+                            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-amber-900 bg-white/70 p-3 rounded-lg border border-amber-100/60 whitespace-pre-wrap">
+                              {loan.customerReply}
+                            </p>
+                          </div>
                         )}
 
                         {Object.entries(loan.supportingDetails || {}).filter(([, value]) => value).length > 0 && (
@@ -4956,6 +5002,25 @@ function ManagerDashboard() {
               title="Open manager alerts"
             >
               <Bell size={20} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const toastId = toast.loading("Refreshing dashboard data...");
+                loadDashboard().then(() => {
+                  toast.dismissToast(toastId);
+                  toast.success("Dashboard data refreshed successfully.");
+                }).catch(() => {
+                  toast.dismissToast(toastId);
+                  toast.error("Failed to refresh dashboard data.");
+                });
+              }}
+              className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 cursor-pointer shadow-sm"
+              aria-label="Refresh dashboard data"
+              title="Refresh dashboard data"
+            >
+              <RefreshCw size={18} />
             </button>
 
             <button
