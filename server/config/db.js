@@ -1,13 +1,19 @@
 const dns = require('dns');
 const mongoose = require('mongoose');
 
-const DNS_LOOKUP_TIMEOUT_MS = Number(process.env.DNS_LOOKUP_TIMEOUT_MS || 8000);
-const MONGO_DNS_SERVERS = String(process.env.MONGO_DNS_SERVERS || '1.1.1.1,8.8.8.8')
-    .split(',')
-    .map((server) => server.trim())
-    .filter(Boolean);
-const LOCAL_MONGO_URI = process.env.MONGO_LOCAL_URI || 'mongodb://127.0.0.1:27017/adnatepaynest';
-const SHOULD_USE_LOCAL_FALLBACK =
+const getDnsLookupTimeoutMs = () =>
+    Number(process.env.DNS_LOOKUP_TIMEOUT_MS || 8000);
+
+const getMongoDnsServers = () =>
+    String(process.env.MONGO_DNS_SERVERS || '')
+        .split(',')
+        .map((server) => server.trim())
+        .filter(Boolean);
+
+const getLocalMongoUri = () =>
+    process.env.MONGO_LOCAL_URI || 'mongodb://127.0.0.1:27017/adnatepaynest';
+
+const shouldUseLocalFallback = () =>
     process.env.MONGO_LOCAL_FALLBACK === 'true' ||
     (process.env.MONGO_LOCAL_FALLBACK !== 'false' && process.env.NODE_ENV !== 'production');
 
@@ -25,23 +31,30 @@ const verifySrvRecord = async (mongoUri) => {
     }
 
     const { hostname } = new URL(mongoUri);
+    const dnsServers = getMongoDnsServers();
 
-    if (MONGO_DNS_SERVERS.length > 0) {
-        dns.setServers(MONGO_DNS_SERVERS);
+    if (dnsServers.length > 0) {
+        dns.setServers(dnsServers);
     }
+
+    const timeoutMs = getDnsLookupTimeoutMs();
 
     try {
         await withTimeout(
             dns.promises.resolveSrv(`_mongodb._tcp.${hostname}`),
-            DNS_LOOKUP_TIMEOUT_MS,
-            `MongoDB Atlas DNS lookup timed out after ${DNS_LOOKUP_TIMEOUT_MS / 1000}s`
+            timeoutMs,
+            `MongoDB Atlas DNS lookup timed out after ${timeoutMs / 1000}s`
         );
     } catch (error) {
+        const isNotFound = error.code === 'ENOTFOUND' || /ENOTFOUND/i.test(error.message);
+        const advice = isNotFound
+            ? `The hostname "${hostname}" does not exist in DNS (NXDOMAIN). Check whether your MongoDB Atlas cluster was paused, deleted, or recreated with a new hostname.`
+            : 'If this network blocks SRV DNS lookups, set MONGO_DNS_SERVERS=1.1.1.1,8.8.8.8 or use a standard mongodb:// connection string.';
+
         throw new Error(
             [
-                `MongoDB Atlas DNS lookup failed for ${hostname}: ${error.message}`,
-                'If this network blocks SRV DNS lookups, set MONGO_DNS_SERVERS=1.1.1.1,8.8.8.8',
-                'or replace MONGO_URI with a standard mongodb:// replica-set connection string.',
+                `MongoDB Atlas DNS lookup failed for ${hostname}: ${error.message}.`,
+                advice,
             ].join(' ')
         );
     }
@@ -54,17 +67,19 @@ const connectDB = async () => {
         }
 
         let mongoUri = process.env.MONGO_URI;
+        const localFallbackAllowed = shouldUseLocalFallback();
+        const localMongoUri = getLocalMongoUri();
 
         try {
             await verifySrvRecord(mongoUri);
         } catch (error) {
-            if (!SHOULD_USE_LOCAL_FALLBACK || !mongoUri.startsWith('mongodb+srv://')) {
+            if (!localFallbackAllowed || !mongoUri.startsWith('mongodb+srv://')) {
                 throw error;
             }
 
             console.warn(error.message);
-            console.warn(`Falling back to local MongoDB: ${LOCAL_MONGO_URI}`);
-            mongoUri = LOCAL_MONGO_URI;
+            console.warn(`Falling back to local MongoDB: ${localMongoUri}`);
+            mongoUri = localMongoUri;
         }
 
         await mongoose.connect(mongoUri, {

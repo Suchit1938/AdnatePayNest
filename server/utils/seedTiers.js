@@ -61,15 +61,11 @@ const tiers = [
   },
 ];
 
-const seedTiers = async () => {
-  if (!process.env.MONGO_URI) {
-    throw new Error('MONGO_URI is missing from server/.env');
-  }
+const connectDB = require('../config/db');
 
+const seedTiers = async () => {
   if (mongoose.connection.readyState === 0) {
-    await mongoose.connect(process.env.MONGO_URI, {
-      serverSelectionTimeoutMS: 10000,
-    });
+    await connectDB();
   }
 
   for (const tier of tiers) {

@@ -15,15 +15,11 @@ const ensureTierRules = async (tier) => {
   return tier;
 };
 
-const migrateAccountTypeOdPolicies = async () => {
-  if (!process.env.MONGO_URI) {
-    throw new Error('MONGO_URI is missing from server/.env');
-  }
+const connectDB = require('../config/db');
 
+const migrateAccountTypeOdPolicies = async () => {
   if (mongoose.connection.readyState === 0) {
-    await mongoose.connect(process.env.MONGO_URI, {
-      serverSelectionTimeoutMS: 10000,
-    });
+    await connectDB();
   }
 
   const tiers = await Tier.find();
