@@ -569,9 +569,17 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
       message: failureMessage,
     });
 
+    const isAuthError =
+      error.code === 'EAUTH' ||
+      /BadCredentials|535|Username and Password not accepted/i.test(failureMessage);
+
+    const userFriendlyMessage = isAuthError
+      ? 'Email service authentication failed (Google 535 Bad Credentials). Please update the Gmail App Password in server/.env or enable EMAIL_LOCAL_FALLBACK=true.'
+      : (failureMessage || 'Unable to send email. Please try again later.');
+
     return {
       sent: false,
-      message: failureMessage,
+      message: userFriendlyMessage,
       code: error.code,
     };
   }
