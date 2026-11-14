@@ -82,12 +82,13 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const clearAuth = (event) => {
+      const hadUser = Boolean(user);
       setUser(null);
       setToken(null);
 
       const message = authClearedMessages[event.detail?.reason];
 
-      if (message) {
+      if (message && hadUser) {
         toast.warning(message);
       }
     };
@@ -97,7 +98,7 @@ export const AuthProvider = ({ children }) => {
     return () => {
       window.removeEventListener("adnate-auth-cleared", clearAuth);
     };
-  }, [toast]);
+  }, [toast, user]);
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post("/auth/login", { email, password });

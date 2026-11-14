@@ -213,31 +213,7 @@ const Dashboard = () => {
         <PageHeader
           title={`${getGreeting()}${user?.name ? `, ${user.name.split(" ")[0]}` : ""}`}
           subtitle={`Start with your balance, review anything that needs attention, and continue with secure ${BANK_NAME} actions.`}
-        >
-          <button
-            type="button"
-            onClick={() => navigate("/profile")}
-            className="flex items-center gap-3 rounded-full border border-bank-card-border bg-white p-2 pr-4 shadow-sm transition hover:border-bank-accent/45"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bank-sidebar text-xs font-bold text-white shadow-sm">
-              {user?.name
-                ? user.name
-                    .split(" ")
-                    .map((part) => part[0])
-                    .join("")
-                    .toUpperCase()
-                    .slice(0, 2)
-                : "U"}
-            </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-xs font-bold leading-tight text-slate-800">{user?.name}</p>
-              <p className="mt-0.5 text-[10px] font-semibold leading-none text-slate-400">
-                {user?.email}
-              </p>
-            </div>
-            <ChevronRight size={14} className="text-slate-400" />
-          </button>
-        </PageHeader>
+        />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(340px,450px)_minmax(300px,450px)] lg:items-stretch lg:justify-start">
           <div className="lg:h-[330px]">

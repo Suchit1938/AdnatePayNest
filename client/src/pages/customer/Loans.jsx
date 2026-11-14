@@ -2,16 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   BadgeIndianRupee,
   Calculator,
   CalendarClock,
+  Check,
   CheckCircle2,
   ClipboardList,
   Download,
   FileText,
+  FolderUp,
   Gauge,
   Landmark,
   ReceiptText,
+  ShieldCheck,
   Upload,
   Send,
   WalletCards,
@@ -416,6 +421,7 @@ const Loans = () => {
   const [supportingDetails, setSupportingDetails] = useState(initialSupportingDetails);
   const [selectedLoanId, setSelectedLoanId] = useState("");
   const [documents, setDocuments] = useState([]);
+  const [applyStep, setApplyStep] = useState(1);
   const [touchedFields, setTouchedFields] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -906,6 +912,77 @@ const Loans = () => {
             touchedFields.existingMonthlyLiabilities))
     )
   );
+
+  const getStep1Errors = () => {
+    const all = validateLoanForm();
+    const res = {};
+    const step1Keys = [
+      "loanType",
+      "amount",
+      "tenureMonths",
+      "monthlyIncome",
+      "existingMonthlyLiabilities",
+      "employmentType",
+      "employmentDurationMonths",
+      "disbursementAccountNumber",
+      "emiPreview",
+      "totalObligations",
+    ];
+    step1Keys.forEach((key) => {
+      if (all[key]) res[key] = all[key];
+    });
+    return res;
+  };
+
+  const getStep2Errors = () => {
+    const all = validateLoanForm();
+    const res = {};
+    if (all.purpose) res.purpose = all.purpose;
+    Object.keys(all).forEach((key) => {
+      if (key.startsWith("supportingDetails.")) {
+        res[key] = all[key];
+      }
+    });
+    return res;
+  };
+
+  const getStep3Errors = () => {
+    const all = validateLoanForm();
+    const res = {};
+    if (all.documents) res.documents = all.documents;
+    return res;
+  };
+
+  const handleNextFromStep1 = (e) => {
+    e?.preventDefault();
+    setSubmitAttempted(true);
+    const errs = getStep1Errors();
+    if (Object.keys(errs).length > 0) {
+      toast.warning("Please fix the highlighted financial details before continuing.");
+      return;
+    }
+    setApplyStep(2);
+  };
+
+  const handleNextFromStep2 = (e) => {
+    e?.preventDefault();
+    const errs = getStep2Errors();
+    if (Object.keys(errs).length > 0) {
+      toast.warning("Please provide loan purpose and required details before continuing.");
+      return;
+    }
+    setApplyStep(3);
+  };
+
+  const handleNextFromStep3 = (e) => {
+    e?.preventDefault();
+    const errs = getStep3Errors();
+    if (Object.keys(errs).length > 0) {
+      toast.warning(errs.documents || "Please upload mandatory documents before continuing.");
+      return;
+    }
+    setApplyStep(4);
+  };
 
   const updateForm = (field, value) => {
     setForm((current) => {
@@ -1640,350 +1717,670 @@ const Loans = () => {
 
           {activeLoanPageTab === "apply" && (
           <SectionCard
-            title="Apply For Loan"
-            subtitle="The system calculates EMI and a provisional eligibility score before manager review."
+            title="Apply For Loan Application Wizard"
+            subtitle="Complete the 4-chapter application step-by-step for real-time EMI calculation and underwriting."
             icon={BadgeIndianRupee}
           >
-            <form onSubmit={submitLoan} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <label className="label-field">
-                <span>Loan Type<RequiredMark /></span>
-                <select
-                  value={form.loanType}
-                  onChange={(event) => updateForm("loanType", event.target.value)}
-                  disabled={isCalculatorAppliedToForm}
-                  className="input-field"
-                >
-                  {(loanRules.loanTypes || []).map((rule) => (
-                    <option key={rule.key} value={rule.key}>
-                      {rule.label}
-                    </option>
-                  ))}
-                </select>
-                {visibleErrors.loanType && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.loanType}</span>}
-              </label>
-              <label className="label-field">
-                <span>Amount<RequiredMark /></span>
-                <input
-                  type="number"
-                  min={selectedRule?.minAmount || 1}
-                  max={effectiveMaxAmount || selectedRule?.maxAmount || undefined}
-                  value={form.amount}
-                  onChange={(event) => updateForm("amount", event.target.value)}
-                  disabled={isCalculatorAppliedToForm}
-                  className="input-field"
-                  required
-                />
-                {visibleErrors.amount && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.amount}</span>}
-              </label>
-              <label className="label-field">
-                <span>Tenure<RequiredMark /></span>
-                <input
-                  type="number"
-                  min={selectedRule?.minTenureMonths || 1}
-                  max={selectedRule?.maxTenureMonths || 240}
-                  value={form.tenureMonths}
-                  onChange={(event) => updateForm("tenureMonths", event.target.value)}
-                  disabled={isCalculatorAppliedToForm}
-                  className="input-field"
-                  required
-                />
-                <span className="mt-1 text-xs font-semibold text-slate-500">
-                  {selectedRule?.minTenureMonths || 1} to{" "}
-                  {selectedRule?.maxTenureMonths || 240} months
-                </span>
-                {visibleErrors.tenureMonths && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.tenureMonths}</span>}
-              </label>
-              <label className="label-field">
-                <span>{incomeFieldLabel}<RequiredMark /></span>
-                <input
-                  type="number"
-                  min="1"
-                  value={form.monthlyIncome}
-                  onChange={(event) => updateForm("monthlyIncome", event.target.value)}
-                  className="input-field"
-                  required
-                />
-                {visibleErrors.monthlyIncome && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.monthlyIncome}</span>}
-              </label>
-              <label className="label-field">
-                {liabilitiesFieldLabel}
-                <input
-                  type="number"
-                  min="0"
-                  value={form.existingMonthlyLiabilities}
-                  onChange={(event) => updateForm("existingMonthlyLiabilities", event.target.value)}
-                  className="input-field"
-                />
-                {visibleErrors.existingMonthlyLiabilities && (
-                  <span className="mt-1 text-xs font-semibold text-red-600">
-                    {visibleErrors.existingMonthlyLiabilities}
-                  </span>
-                )}
-              </label>
-              <label className="label-field">
-                <span>Employment Type<RequiredMark /></span>
-                {isEducationLoan ? (
-                  <div className="input-field bg-slate-100 font-semibold text-slate-600">Student</div>
-                ) : (
-                  <select
-                    value={form.employmentType}
-                    onChange={(event) => updateForm("employmentType", event.target.value)}
-                    className="input-field"
-                  >
-                    <option value="salaried">Salaried</option>
-                    <option value="self-employed">Self-employed</option>
-                    <option value="student">Student</option>
-                    <option value="business">Business</option>
-                  </select>
-                )}
-                {visibleErrors.employmentType && (
-                  <span className="mt-1 text-xs font-semibold text-red-600">
-                    {visibleErrors.employmentType}
-                  </span>
-                )}
-              </label>
-              <label className="label-field">
-                <span>
-                  Employment Duration
-                  {["salaried", "self-employed", "business"].includes(form.employmentType) && <RequiredMark />}
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.employmentDurationMonths}
-                  onChange={(event) => updateForm("employmentDurationMonths", event.target.value)}
-                  className="input-field"
-                  placeholder="Months"
-                />
-                {visibleErrors.employmentDurationMonths && (
-                  <span className="mt-1 text-xs font-semibold text-red-600">
-                    {visibleErrors.employmentDurationMonths}
-                  </span>
-                )}
-              </label>
-              <label className="label-field md:col-span-2 xl:col-span-3">
-                <span>Receive Loan Amount In<RequiredMark /></span>
-                {hasMultipleCustomerAccounts ? (
-                  <select
-                    value={form.disbursementAccountNumber}
-                    onChange={(event) => updateForm("disbursementAccountNumber", event.target.value)}
-                    className="input-field"
-                  >
-                    <option value="">Select credit account</option>
-                    {customerAccounts.map((account) => (
-                      <option key={account.accountNumber} value={account.accountNumber}>
-                        {account.accountType || "Account"} - {account.accountNumber} - {formatCurrency(account.balance || 0)}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <div className="input-field bg-slate-100 font-semibold text-slate-600">
-                    {customerAccounts[0]
-                      ? `${customerAccounts[0].accountType || "Account"} - ${customerAccounts[0].accountNumber} - ${formatCurrency(customerAccounts[0].balance || 0)}`
-                      : "No active account"}
-                  </div>
-                )}
-                {visibleErrors.disbursementAccountNumber && (
-                  <span className="mt-1 text-xs font-semibold text-red-600">
-                    {visibleErrors.disbursementAccountNumber}
-                  </span>
-                )}
-              </label>
-              {selectedSupportingFields.length > 0 && (
-                <div className="rounded-xl border border-bank-card-border bg-white p-4 md:col-span-2 xl:col-span-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+            <form onSubmit={submitLoan} className="space-y-6">
+              {/* Stepper Progress Path Header - Connected Circles & Lines */}
+              <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 via-white to-slate-50/50 p-6 shadow-xs">
+                {/* Header with Title and Overall Progress Bar */}
+                <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bank-sidebar text-white shadow-sm font-bold text-sm">
+                      {applyStep}
+                    </div>
                     <div>
-                      <p className="font-bold text-slate-950">Supporting Details</p>
-                      <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">
-                        Provide details relevant to this loan type for faster manager review.
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Chapter {applyStep} of 4: {
+                          applyStep === 1 ? "Financial & Loan Details" :
+                          applyStep === 2 ? "Purpose & Supporting Details" :
+                          applyStep === 3 ? "Document Uploads" :
+                          "Review & Submission"
+                        }
+                      </h3>
+                      <p className="text-xs text-slate-500 font-medium">
+                        {applyStep === 1 && "Specify loan product, amount, tenure, income and disbursal account"}
+                        {applyStep === 2 && "State your loan purpose and fill in product specifications"}
+                        {applyStep === 3 && "Attach mandatory bank statements and supporting files"}
+                        {applyStep === 4 && "Review your loan schedule, EMI breakdown and submit"}
                       </p>
                     </div>
-                    <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600">
-                      {selectedRule?.label || "Loan"}
-                    </span>
                   </div>
-                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {selectedSupportingFields.map((field) => (
-                      <label key={field.key} className="label-field">
-                        <span>
-                          {field.label}
-                          {form.loanType === "education" &&
-                            educationRequiredDetailFields.includes(field.key) && <RequiredMark />}
-                        </span>
-                        {field.type === "select" ? (
-                          <select
-                            value={supportingDetails[form.loanType]?.[field.key] || ""}
-                            onChange={(event) => updateSupportingDetail(field.key, event.target.value)}
-                            className="input-field"
+
+                  {/* Overall Progress Percentage */}
+                  <div className="w-full sm:w-48 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-slate-500">Overall Progress</span>
+                      <span className="text-bank-sidebar font-extrabold">{applyStep * 25}%</span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80 p-0.5">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500 transition-all duration-500 ease-out"
+                        style={{ width: `${applyStep * 25}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Connected Circular Stepper Path */}
+                <div className="relative my-2 px-4">
+                  {/* Connected Background Line (Desktop) */}
+                  <div className="absolute top-6 left-12 right-12 hidden md:block h-1 bg-slate-200 -translate-y-1/2 z-0 rounded-full">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-500 to-blue-600 transition-all duration-500 ease-out rounded-full"
+                      style={{
+                        width: `${((applyStep - 1) / 3) * 100}%`,
+                      }}
+                    />
+                  </div>
+
+                  {/* Circle Nodes */}
+                  <div className="relative z-10 grid grid-cols-2 gap-4 md:flex md:items-start md:justify-between">
+                    {[
+                      { id: 1, label: "Financial Details", icon: Landmark, desc: "Amount & income" },
+                      { id: 2, label: "Purpose & Specs", icon: ClipboardList, desc: "Loan purpose" },
+                      { id: 3, label: "Documents", icon: FolderUp, desc: "Upload files" },
+                      { id: 4, label: "Review & Submit", icon: ShieldCheck, desc: "EMI & submit" },
+                    ].map((step) => {
+                      const Icon = step.icon;
+                      const isCompleted = applyStep > step.id;
+                      const isActive = applyStep === step.id;
+
+                      return (
+                        <button
+                          key={step.id}
+                          type="button"
+                          onClick={() => {
+                            if (step.id < applyStep) {
+                              setApplyStep(step.id);
+                            }
+                          }}
+                          disabled={step.id > applyStep}
+                          className={`flex flex-col items-center text-center transition-all group ${
+                            step.id < applyStep ? "cursor-pointer" : step.id === applyStep ? "cursor-default" : "cursor-not-allowed"
+                          }`}
+                        >
+                          {/* Circle Node Container */}
+                          <div
+                            className={`flex h-12 w-12 items-center justify-center rounded-full font-bold transition-all duration-300 ${
+                              isCompleted
+                                ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20 ring-4 ring-emerald-100"
+                                : isActive
+                                ? "bg-bank-sidebar text-white shadow-lg shadow-bank-sidebar/30 ring-4 ring-blue-100 scale-110"
+                                : "bg-white text-slate-400 border-2 border-slate-300"
+                            }`}
                           >
-                            <option value="">Select status</option>
-                            {field.options.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            value={supportingDetails[form.loanType]?.[field.key] || ""}
-                            onChange={(event) => updateSupportingDetail(field.key, event.target.value)}
-                            className="input-field"
-                            placeholder={field.placeholder}
-                          />
-                        )}
-                        {visibleErrors[`supportingDetails.${field.key}`] && (
-                          <span className="mt-1 text-xs font-semibold text-red-600">
-                            {visibleErrors[`supportingDetails.${field.key}`]}
-                          </span>
-                        )}
-                      </label>
-                    ))}
+                            {isCompleted ? <Check size={20} className="stroke-[3]" /> : <Icon size={20} />}
+                          </div>
+
+                          {/* Chapter Label below circle */}
+                          <div className="mt-2.5 text-center max-w-[130px]">
+                            <p
+                              className={`text-xs transition-colors ${
+                                isActive
+                                  ? "text-bank-sidebar font-extrabold"
+                                  : isCompleted
+                                  ? "text-emerald-700 font-bold"
+                                  : "text-slate-400 font-semibold"
+                              }`}
+                            >
+                              {step.label}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-medium text-slate-400 hidden sm:block truncate">
+                              {step.desc}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* CHAPTER 1: Financial & Loan Details */}
+              {applyStep === 1 && (
+                <div className="space-y-6">
+
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                    {/* Loan Type */}
+                    <label className="label-field">
+                      <span>Loan Type<RequiredMark /></span>
+                      <select
+                        value={form.loanType}
+                        onChange={(event) => updateForm("loanType", event.target.value)}
+                        disabled={isCalculatorAppliedToForm}
+                        className="input-field"
+                      >
+                        {(loanRules.loanTypes || []).map((rule) => (
+                          <option key={rule.key} value={rule.key}>
+                            {rule.label}
+                          </option>
+                        ))}
+                      </select>
+                      {visibleErrors.loanType && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.loanType}</span>}
+                    </label>
+
+                    {/* Amount */}
+                    <label className="label-field">
+                      <span>Amount<RequiredMark /></span>
+                      <input
+                        type="number"
+                        min={selectedRule?.minAmount || 1}
+                        max={effectiveMaxAmount || selectedRule?.maxAmount || undefined}
+                        value={form.amount}
+                        onChange={(event) => updateForm("amount", event.target.value)}
+                        disabled={isCalculatorAppliedToForm}
+                        className="input-field"
+                        required
+                      />
+                      {visibleErrors.amount && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.amount}</span>}
+                    </label>
+
+                    {/* Tenure */}
+                    <label className="label-field">
+                      <span>Tenure (Months)<RequiredMark /></span>
+                      <input
+                        type="number"
+                        min={selectedRule?.minTenureMonths || 1}
+                        max={selectedRule?.maxTenureMonths || 240}
+                        value={form.tenureMonths}
+                        onChange={(event) => updateForm("tenureMonths", event.target.value)}
+                        disabled={isCalculatorAppliedToForm}
+                        className="input-field"
+                        required
+                      />
+                      <span className="mt-1 text-xs font-semibold text-slate-500">
+                        {selectedRule?.minTenureMonths || 1} to {selectedRule?.maxTenureMonths || 240} months
+                      </span>
+                      {visibleErrors.tenureMonths && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.tenureMonths}</span>}
+                    </label>
+
+                    {/* Income */}
+                    <label className="label-field">
+                      <span>{incomeFieldLabel}<RequiredMark /></span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={form.monthlyIncome}
+                        onChange={(event) => updateForm("monthlyIncome", event.target.value)}
+                        className="input-field"
+                        required
+                      />
+                      {visibleErrors.monthlyIncome && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.monthlyIncome}</span>}
+                    </label>
+
+                    {/* Liabilities */}
+                    <label className="label-field">
+                      <span>{liabilitiesFieldLabel}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.existingMonthlyLiabilities}
+                        onChange={(event) => updateForm("existingMonthlyLiabilities", event.target.value)}
+                        className="input-field"
+                      />
+                      {visibleErrors.existingMonthlyLiabilities && (
+                        <span className="mt-1 text-xs font-semibold text-red-600">
+                          {visibleErrors.existingMonthlyLiabilities}
+                        </span>
+                      )}
+                    </label>
+
+                    {/* Employment Type */}
+                    <label className="label-field">
+                      <span>Employment Type<RequiredMark /></span>
+                      {isEducationLoan ? (
+                        <div className="input-field bg-slate-100 font-semibold text-slate-600">Student</div>
+                      ) : (
+                        <select
+                          value={form.employmentType}
+                          onChange={(event) => updateForm("employmentType", event.target.value)}
+                          className="input-field"
+                        >
+                          <option value="salaried">Salaried</option>
+                          <option value="self-employed">Self-employed</option>
+                          <option value="student">Student</option>
+                          <option value="business">Business</option>
+                        </select>
+                      )}
+                      {visibleErrors.employmentType && (
+                        <span className="mt-1 text-xs font-semibold text-red-600">
+                          {visibleErrors.employmentType}
+                        </span>
+                      )}
+                    </label>
+
+                    {/* Employment Duration */}
+                    <label className="label-field">
+                      <span>
+                        Employment Duration (Months)
+                        {["salaried", "self-employed", "business"].includes(form.employmentType) && <RequiredMark />}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.employmentDurationMonths}
+                        onChange={(event) => updateForm("employmentDurationMonths", event.target.value)}
+                        className="input-field"
+                        placeholder="Months"
+                      />
+                      {visibleErrors.employmentDurationMonths && (
+                        <span className="mt-1 text-xs font-semibold text-red-600">
+                          {visibleErrors.employmentDurationMonths}
+                        </span>
+                      )}
+                    </label>
+
+                    {/* Receive Account */}
+                    <label className="label-field md:col-span-2 xl:col-span-3">
+                      <span>Receive Loan Amount In<RequiredMark /></span>
+                      {hasMultipleCustomerAccounts ? (
+                        <select
+                          value={form.disbursementAccountNumber}
+                          onChange={(event) => updateForm("disbursementAccountNumber", event.target.value)}
+                          className="input-field"
+                        >
+                          <option value="">Select credit account</option>
+                          {customerAccounts.map((account) => (
+                            <option key={account.accountNumber} value={account.accountNumber}>
+                              {account.accountType || "Account"} - {account.accountNumber} - {formatCurrency(account.balance || 0)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className="input-field bg-slate-100 font-semibold text-slate-600">
+                          {customerAccounts[0]
+                            ? `${customerAccounts[0].accountType || "Account"} - ${customerAccounts[0].accountNumber} - ${formatCurrency(customerAccounts[0].balance || 0)}`
+                            : "No active account"}
+                        </div>
+                      )}
+                      {visibleErrors.disbursementAccountNumber && (
+                        <span className="mt-1 text-xs font-semibold text-red-600">
+                          {visibleErrors.disbursementAccountNumber}
+                        </span>
+                      )}
+                    </label>
+                  </div>
+
+                  {/* Real-time EMI Quick Preview Widget */}
+                  {form.amount && form.tenureMonths && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-lg bg-blue-100 p-2 text-blue-700">
+                          <BadgeIndianRupee size={20} />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Live Estimated Monthly EMI</p>
+                          <p className="text-lg font-extrabold text-slate-900">{formatCurrency(emiPreview)}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 ring-1 ring-blue-100">
+                          {effectiveInterestRate}% p.a. Rate
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Step 1 Navigation */}
+                  <div className="flex justify-end pt-4 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={handleNextFromStep1}
+                      className="btn-primary flex items-center gap-2 shadow-sm"
+                    >
+                      <span>Next: Purpose & Specs</span>
+                      <ArrowRight size={18} />
+                    </button>
                   </div>
                 </div>
               )}
-              <div className="rounded-xl border border-bank-card-border bg-bank-surface p-4 md:col-span-2 xl:col-span-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-slate-950">Supporting Documents</p>
-                    <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">
-                      Attach only the documents relevant to the selected loan type.
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600 ring-1 ring-slate-200">
-                    {documents.length} uploaded
-                  </span>
-                </div>
-                {visibleErrors.documents && (
-                  <p className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-                    {visibleErrors.documents}
-                  </p>
-                )}
-                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                  {(documentOptionsByLoanType[form.loanType] || []).map((documentType) => {
-                    const document = documents.find((item) => item.documentType === documentType);
-                    const isMandatoryDocument =
-                      documentType === "Bank Statement" ||
-                      (form.employmentType === "student" &&
-                        documentType === "Co-applicant Income Proof");
 
-                    return (
-                      <div key={documentType} className="rounded-lg border border-slate-200 bg-white p-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-bold text-slate-950">
-                                {documentType}
-                                {isMandatoryDocument && <RequiredMark />}
-                              </p>
-                              {isMandatoryDocument && (
-                                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
-                                  Required
-                                </span>
+              {/* CHAPTER 2: Purpose & Supporting Details */}
+              {applyStep === 2 && (
+                <div className="space-y-6">
+
+                  {/* Purpose */}
+                  <label className="label-field">
+                    <div className="flex items-center justify-between">
+                      <span>Purpose of Loan<RequiredMark /></span>
+                      <span className="text-xs font-semibold text-slate-400">
+                        {form.purpose.length}/20 min chars
+                      </span>
+                    </div>
+                    <textarea
+                      rows={4}
+                      value={form.purpose}
+                      onChange={(event) => updateForm("purpose", event.target.value)}
+                      className="input-field"
+                      placeholder="Provide a brief explanation of why you need this loan (min 20 characters)"
+                    />
+                    {visibleErrors.purpose && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.purpose}</span>}
+                  </label>
+
+                  {/* Supporting Details Block */}
+                  {selectedSupportingFields.length > 0 ? (
+                    <div className="rounded-xl border border-bank-card-border bg-white p-5 shadow-xs">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+                        <div>
+                          <p className="font-bold text-slate-950">Product Specific Details</p>
+                          <p className="mt-0.5 text-xs font-medium text-slate-500">
+                            Details tailored for <span className="font-bold text-slate-800">{selectedRule?.label || "Loan"}</span> applications.
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-bank-surface px-3 py-1 text-xs font-bold text-slate-600 border border-slate-200">
+                          {selectedRule?.label || "Loan"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        {selectedSupportingFields.map((field) => (
+                          <label key={field.key} className="label-field">
+                            <span>
+                              {field.label}
+                              {form.loanType === "education" &&
+                                educationRequiredDetailFields.includes(field.key) && <RequiredMark />}
+                            </span>
+                            {field.type === "select" ? (
+                              <select
+                                value={supportingDetails[form.loanType]?.[field.key] || ""}
+                                onChange={(event) => updateSupportingDetail(field.key, event.target.value)}
+                                className="input-field"
+                              >
+                                <option value="">Select status</option>
+                                {field.options.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                value={supportingDetails[form.loanType]?.[field.key] || ""}
+                                onChange={(event) => updateSupportingDetail(field.key, event.target.value)}
+                                className="input-field"
+                                placeholder={field.placeholder}
+                              />
+                            )}
+                            {visibleErrors[`supportingDetails.${field.key}`] && (
+                              <span className="mt-1 text-xs font-semibold text-red-600">
+                                {visibleErrors[`supportingDetails.${field.key}`]}
+                              </span>
+                            )}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs font-medium text-slate-500">
+                      No additional product-specific details required for {selectedRule?.label || "this loan"}.
+                    </div>
+                  )}
+
+                  {/* Step 2 Navigation */}
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setApplyStep(1)}
+                      className="btn-secondary flex items-center gap-2"
+                    >
+                      <ArrowLeft size={18} />
+                      <span>Back to Financial Details</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextFromStep2}
+                      className="btn-primary flex items-center gap-2 shadow-sm"
+                    >
+                      <span>Next: Upload Documents</span>
+                      <ArrowRight size={18} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* CHAPTER 3: Document Uploads */}
+              {applyStep === 3 && (
+                <div className="space-y-6">
+
+                  <div className="rounded-xl border border-bank-card-border bg-bank-surface p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3 mb-4">
+                      <div>
+                        <p className="font-bold text-slate-950">Required & Supporting Documents</p>
+                        <p className="mt-1 text-xs font-medium text-slate-500">
+                          Mandatory documents marked with an asterisk (<RequiredMark />).
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-700 ring-1 ring-slate-200">
+                        {documents.length} uploaded
+                      </span>
+                    </div>
+
+                    {visibleErrors.documents && (
+                      <p className="mb-4 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+                        {visibleErrors.documents}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {(documentOptionsByLoanType[form.loanType] || []).map((documentType) => {
+                        const document = documents.find((item) => item.documentType === documentType);
+                        const isMandatoryDocument =
+                          documentType === "Bank Statement" ||
+                          (form.employmentType === "student" &&
+                            documentType === "Co-applicant Income Proof");
+
+                        return (
+                          <div key={documentType} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="font-bold text-slate-950">
+                                    {documentType}
+                                    {isMandatoryDocument && <RequiredMark />}
+                                  </p>
+                                  {isMandatoryDocument && (
+                                    <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
+                                      Required
+                                    </span>
+                                  )}
+                                  {document && (
+                                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                                      ✓ Uploaded
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 truncate text-sm font-semibold text-slate-600">
+                                  {document?.fileName || "No file selected"}
+                                </p>
+                                <p className="mt-1 text-xs text-slate-400">
+                                  PDF, PNG, JPG/JPEG up to 2 MB
+                                </p>
+                              </div>
+                              <FileText size={20} className="shrink-0 text-slate-400" />
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                              <label className="btn-secondary cursor-pointer px-3 py-1.5 text-xs">
+                                <Upload size={14} />
+                                {document ? "Replace File" : "Choose File"}
+                                <input
+                                  type="file"
+                                  accept=".pdf,.png,.jpg,.jpeg"
+                                  className="sr-only"
+                                  onChange={(event) => addDocument(documentType, event.target.files?.[0])}
+                                />
+                              </label>
+                              {document && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeDocument(documentType)}
+                                  className="btn-danger-soft px-3 py-1.5 text-xs"
+                                >
+                                  Remove
+                                </button>
                               )}
                             </div>
-                            <p className="mt-1 truncate text-sm font-semibold text-slate-500">
-                              {document?.fileName || "No file selected"}
-                            </p>
-                            <p className="mt-1 text-xs font-semibold text-slate-400">
-                              PDF, PNG, JPG/JPEG up to 2 MB
-                            </p>
                           </div>
-                          <FileText size={18} className="shrink-0 text-slate-500" />
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <label className="btn-secondary cursor-pointer px-3 py-2 text-xs">
-                            <Upload size={14} />
-                            Upload
-                            <input
-                              type="file"
-                              accept=".pdf,.png,.jpg,.jpeg"
-                              className="sr-only"
-                              onChange={(event) => addDocument(documentType, event.target.files?.[0])}
-                            />
-                          </label>
-                          {document && (
-                            <button
-                              type="button"
-                              onClick={() => removeDocument(documentType)}
-                              className="btn-danger-soft px-3 py-2 text-xs"
-                            >
-                              Remove
-                            </button>
-                          )}
-                        </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Step 3 Navigation */}
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setApplyStep(2)}
+                      className="btn-secondary flex items-center gap-2"
+                    >
+                      <ArrowLeft size={18} />
+                      <span>Back to Purpose</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextFromStep3}
+                      className="btn-primary flex items-center gap-2 shadow-sm"
+                    >
+                      <span>Next: Review & Submit</span>
+                      <ArrowRight size={18} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* CHAPTER 4: Review, EMI Calculation & Submit */}
+              {applyStep === 4 && (
+                <div className="space-y-6">
+
+                  {/* Summary Card */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                    <h4 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Application Summary</h4>
+                    
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Loan Product</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{selectedRule?.label || form.loanType}</p>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <label className="label-field md:col-span-2 xl:col-span-3">
-                <span>Purpose<RequiredMark /></span>
-                <textarea
-                  rows={3}
-                  value={form.purpose}
-                  onChange={(event) => updateForm("purpose", event.target.value)}
-                  className="input-field"
-                  placeholder="Brief purpose for manager review"
-                />
-                {visibleErrors.purpose && <span className="mt-1 text-xs font-semibold text-red-600">{visibleErrors.purpose}</span>}
-              </label>
-              <div className="overflow-hidden rounded-xl border border-bank-card-border bg-white md:col-span-2 xl:col-span-3">
-                <div className="border-b border-bank-card-border bg-bank-surface px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
-                        EMI Preview
-                      </p>
-                      <p className="mt-1 text-2xl font-bold text-slate-950">
-                        {formatCurrency(emiPreview)}
-                      </p>
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Requested Amount</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{formatCurrency(form.amount)}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Tenure</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{form.tenureMonths} Months</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Disbursal Account</p>
+                        <p className="font-bold text-slate-900 mt-0.5 truncate">
+                          {form.disbursementAccountNumber
+                            ? maskAccountNumber(form.disbursementAccountNumber)
+                            : customerAccounts[0]?.accountNumber
+                            ? maskAccountNumber(customerAccounts[0].accountNumber)
+                            : "Default Account"}
+                        </p>
+                      </div>
                     </div>
-                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 ring-1 ring-blue-100">
-                      {effectiveInterestRate}% p.a.
+
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs pt-3 border-t border-slate-100">
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Monthly Income</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{formatCurrency(form.monthlyIncome)}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Employment Type</p>
+                        <p className="font-bold text-slate-900 mt-0.5 capitalize">{form.employmentType}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Uploaded Documents</p>
+                        <p className="font-bold text-emerald-700 mt-0.5">{documents.length} Files Attached</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Purpose</p>
+                        <p className="font-semibold text-slate-800 mt-0.5 truncate">{form.purpose || "—"}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* EMI Breakdown Preview Card */}
+                  <div className="overflow-hidden rounded-xl border border-bank-card-border bg-white shadow-xs">
+                    <div className="border-b border-bank-card-border bg-bank-surface px-5 py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
+                            Estimated Monthly Installment (EMI)
+                          </p>
+                          <p className="mt-1 text-2xl font-bold text-slate-950">
+                            {formatCurrency(emiPreview)}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 ring-1 ring-blue-100">
+                          {effectiveInterestRate}% p.a. Interest Rate
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
+                      {visibleErrors.emiPreview && (
+                        <div className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-sm font-semibold text-amber-800 sm:col-span-2">
+                          {visibleErrors.emiPreview}
+                        </div>
+                      )}
+                      {visibleErrors.totalObligations && (
+                        <div className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-sm font-semibold text-amber-800 sm:col-span-2">
+                          {visibleErrors.totalObligations}
+                        </div>
+                      )}
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <p className="text-xs font-bold uppercase text-slate-500">Total Payable Interest</p>
+                        <p className="mt-1 font-bold text-slate-950">{formatCurrency(totalInterest)}</p>
+                      </div>
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <p className="text-xs font-bold uppercase text-slate-500">Total Repayment Amount</p>
+                        <p className="mt-1 font-bold text-slate-950">{formatCurrency(totalRepayment)}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Declaration & Rules Acceptance */}
+                  <label className="flex gap-3 rounded-xl border border-bank-card-border bg-white p-4 text-sm font-semibold leading-6 text-slate-600 shadow-xs">
+                    <input
+                      type="checkbox"
+                      checked={form.applicationRulesAccepted}
+                      onChange={(event) => updateForm("applicationRulesAccepted", event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-slate-300 text-bank-primary focus:ring-bank-primary"
+                    />
+                    <span>
+                      I confirm that my loan details and uploaded documents are correct, and I accept the bank&apos;s verification, EMI debit, final approval rules, and late or missed EMI penalty {emiPenaltyText}.
+                      {visibleErrors.applicationRulesAccepted && (
+                        <span className="mt-2 block text-xs font-semibold text-red-600">
+                          {visibleErrors.applicationRulesAccepted}
+                        </span>
+                      )}
                     </span>
+                  </label>
+
+                  {/* Step 4 Navigation */}
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setApplyStep(3)}
+                      className="btn-secondary flex items-center gap-2"
+                      disabled={isSubmitting}
+                    >
+                      <ArrowLeft size={18} />
+                      <span>Back to Documents</span>
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn-primary flex items-center gap-2 shadow-md px-6 py-2.5 text-base"
+                      disabled={isSubmitting}
+                    >
+                      <Send size={18} />
+                      <span>{isSubmitting ? "Submitting Application..." : "Submit Loan Application"}</span>
+                    </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
-                  {visibleErrors.emiPreview && (
-                    <div className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-sm font-semibold text-amber-800 sm:col-span-3">
-                      {visibleErrors.emiPreview}
-                    </div>
-                  )}
-                  {visibleErrors.totalObligations && (
-                    <div className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-sm font-semibold text-amber-800 sm:col-span-3">
-                      {visibleErrors.totalObligations}
-                    </div>
-                  )}
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <p className="text-xs font-bold uppercase text-slate-500">Total Interest</p>
-                    <p className="mt-1 font-bold text-slate-950">{formatCurrency(totalInterest)}</p>
-                  </div>
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <p className="text-xs font-bold uppercase text-slate-500">Total Repayment</p>
-                    <p className="mt-1 font-bold text-slate-950">{formatCurrency(totalRepayment)}</p>
-                  </div>
-                </div>
-              </div>
-              <label className="flex gap-3 rounded-xl border border-bank-card-border bg-white p-4 text-sm font-semibold leading-6 text-slate-600 md:col-span-2 xl:col-span-3">
-                <input
-                  type="checkbox"
-                  checked={form.applicationRulesAccepted}
-                  onChange={(event) => updateForm("applicationRulesAccepted", event.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-bank-primary focus:ring-bank-primary"
-                />
-                <span>
-                  I confirm that my loan details and uploaded documents are correct, and I accept the bank&apos;s verification, EMI debit, final approval rules, and late or missed EMI penalty {emiPenaltyText}.
-                  {visibleErrors.applicationRulesAccepted && (
-                    <span className="mt-2 block text-xs font-semibold text-red-600">
-                      {visibleErrors.applicationRulesAccepted}
-                    </span>
-                  )}
-                </span>
-              </label>
-              <button type="submit" disabled={isSubmitting} className="btn-primary md:col-span-2 xl:col-span-3">
-                <Send size={17} />
-                {isSubmitting ? "Submitting..." : "Submit To Manager"}
-              </button>
+              )}
             </form>
           </SectionCard>
           )}
