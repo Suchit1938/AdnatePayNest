@@ -17,7 +17,6 @@ import {
   Gauge,
   IdCard,
   ListChecks,
-  LogOut,
   Mail,
   MapPin,
   Phone,
@@ -873,7 +872,7 @@ function ManagerDashboard() {
   const toast = useToast();
   const navigate = useNavigate();
   const { section = "dashboard" } = useParams();
-  const { logout, user, setSessionUser } = useAuth();
+  const { user, setSessionUser } = useAuth();
   const [approvals, setApprovals] = useState([]);
   const [depositApprovals, setDepositApprovals] = useState([]);
   const [expandedDepositApprovalId, setExpandedDepositApprovalId] = useState("");
@@ -1963,11 +1962,6 @@ function ManagerDashboard() {
       toast.error(error.response?.data?.message || "Unable to update tier policy.");
       setIsSavingTierEdit(false);
     }
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
   };
 
   const handleCopyAccount = (number) => {
@@ -4993,56 +4987,26 @@ function ManagerDashboard() {
           title={activeSection === "dashboard" ? "Manager Operations" : pageTitle}
           subtitle={pageSubtitle}
         >
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/manager/notifications")}
-              className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 cursor-pointer shadow-sm"
-              aria-label="Open manager alerts"
-              title="Open manager alerts"
-            >
-              <Bell size={20} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const toastId = toast.loading("Refreshing dashboard data...");
-                loadDashboard().then(() => {
+          <button
+            type="button"
+            onClick={() => {
+              const toastId = toast.loading("Refreshing dashboard data...");
+              loadDashboard()
+                .then(() => {
                   toast.dismissToast(toastId);
                   toast.success("Dashboard data refreshed successfully.");
-                }).catch(() => {
+                })
+                .catch(() => {
                   toast.dismissToast(toastId);
                   toast.error("Failed to refresh dashboard data.");
                 });
-              }}
-              className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 cursor-pointer shadow-sm"
-              aria-label="Refresh dashboard data"
-              title="Refresh dashboard data"
-            >
-              <RefreshCw size={18} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate("/manager/profile")}
-              className="flex items-center gap-3 rounded-full border border-bank-card-border bg-white p-2 pr-4 shadow-sm transition hover:border-bank-accent/45"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bank-sidebar text-xs font-bold text-white shadow-sm">
-                {user?.name ? user.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "MG"}
-              </div>
-              <div className="hidden sm:block text-left">
-                <p className="text-xs font-bold text-slate-800 leading-tight">{user?.name || "Branch Manager"}</p>
-                <p className="text-[10px] font-semibold text-slate-400 mt-0.5 leading-none">{user?.email || "manager@adnatebank.com"}</p>
-              </div>
-              <ChevronRight size={14} className="text-slate-400" />
-            </button>
-
-            <button type="button" onClick={handleLogout} className="btn-danger-soft cursor-pointer" aria-label="Logout">
-              <LogOut size={16} />
-              <span className="hidden md:inline">Logout</span>
-            </button>
-          </div>
+            }}
+            className="group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-bank-card-border bg-white text-slate-600 shadow-sm transition hover:border-bank-accent/45 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+            aria-label="Refresh dashboard data"
+            title="Refresh dashboard data"
+          >
+            <RefreshCw size={18} />
+          </button>
         </PageHeader>
 
         {contentBySection[activeSection] ?? contentBySection.dashboard}

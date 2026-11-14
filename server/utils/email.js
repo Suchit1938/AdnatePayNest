@@ -1,6 +1,7 @@
 const fs = require('fs');
 const net = require('net');
 const nodemailer = require('nodemailer');
+const MailComposer = require('nodemailer/lib/mail-composer');
 const { logoCid, logoPath } = require('./branding');
 
 const placeholderValues = new Set([
@@ -12,11 +13,21 @@ const isPlaceholder = (value) => placeholderValues.has(String(value || '').trim(
 
 const envValue = (key, fallback = '') => String(process.env[key] ?? fallback).trim();
 
+const cleanFrom = (value) => {
+  const str = String(value || '').trim();
+  if ((str.startsWith('"') && str.endsWith('"')) || (str.startsWith("'") && str.endsWith("'"))) {
+    if (/^["'].*<.*>["']$/.test(str)) {
+      return str.slice(1, -1).trim();
+    }
+  }
+  return str;
+};
+
 const emailHost = () => envValue('EMAIL_HOST');
 const emailUser = () => envValue('EMAIL_USER');
 const emailPass = () => envValue('EMAIL_PASS').replace(/\s/g, '');
 const emailPort = () => Number(envValue('EMAIL_PORT', '587'));
-const emailFrom = () => envValue('EMAIL_FROM') || emailUser();
+const emailFrom = () => cleanFrom(envValue('EMAIL_FROM') || emailUser());
 const resendApiKey = () => envValue('RESEND_API_KEY');
 const gmailCredential = (key) => envValue(key).replace(/\s/g, '');
 const gmailClientId = () => gmailCredential('GMAIL_CLIENT_ID');
@@ -163,7 +174,10 @@ const sendMailWithResend = async ({ from, to, subject, text, html, attachments }
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const message = result?.message || result?.error || `Resend rejected the email with status ${response.status}.`;
+    const rawMsg = result?.message || result?.error || `Resend rejected the email with status ${response.status}.`;
+    const message = response.status === 400 && /domain|from/i.test(rawMsg)
+      ? `${rawMsg} (Note: Resend requires sending from a verified custom domain or onboarding@resend.dev, not @gmail.com)`
+      : rawMsg;
     const error = new Error(message);
     error.code = result?.name || `RESEND_${response.status}`;
     throw error;
@@ -181,121 +195,14 @@ const encodeBase64Url = (value) =>
     .replace(/\//g, '_')
     .replace(/=+$/g, '');
 
-const encodeHeader = (value) => {
-  const cleanValue = String(value || '').replace(/[\r\n]+/g, ' ').trim();
-
-  return /^[\x00-\x7F]*$/.test(cleanValue)
-    ? cleanValue
-    : `=?UTF-8?B?${Buffer.from(cleanValue).toString('base64')}?=`;
-};
-
-const chunkBase64 = (value) => String(value || '').match(/.{1,76}/g)?.join('\r\n') || '';
-
-const getAttachmentContentType = (attachment = {}) => {
-  if (attachment.contentType) return attachment.contentType;
-
-  const fileName = String(attachment.filename || attachment.path || '').toLowerCase();
-  if (fileName.endsWith('.pdf')) return 'application/pdf';
-  if (fileName.endsWith('.png')) return 'image/png';
-  if (fileName.endsWith('.jpg') || fileName.endsWith('.jpeg')) return 'image/jpeg';
-  if (fileName.endsWith('.webp')) return 'image/webp';
-
-  return 'application/octet-stream';
-};
-
-const getAttachmentContent = (attachment = {}) => {
-  if (attachment.content) {
-    return Buffer.isBuffer(attachment.content)
-      ? attachment.content
-      : Buffer.from(String(attachment.content));
-  }
-
-  return attachment.path ? fs.readFileSync(attachment.path) : null;
-};
-
-const createMimePart = ({ contentType, content, encoding = 'quoted-printable', extraHeaders = [] }) =>
-  [
-    `Content-Type: ${contentType}`,
-    `Content-Transfer-Encoding: ${encoding}`,
-    ...extraHeaders,
-    '',
-    content,
-  ].join('\r\n');
-
-const buildGmailMimeMessage = ({ from, to, subject, text, html, attachments = [] }) => {
-  const recipients = Array.isArray(to) ? to.join(', ') : to;
-  const headers = [
-    `From: ${encodeHeader(from)}`,
-    `To: ${recipients}`,
-    `Subject: ${encodeHeader(subject)}`,
-    'MIME-Version: 1.0',
-  ];
-  const bodyText = text || String(html || '').replace(/<[^>]*>/g, ' ');
-  const bodyHtml = html || buildHtmlFromText(text);
-  const textPart = createMimePart({
-    contentType: 'text/plain; charset="UTF-8"',
-    content: bodyText,
-    encoding: '8bit',
+const buildMimeBuffer = (options) =>
+  new Promise((resolve, reject) => {
+    const mail = new MailComposer(options);
+    mail.compile().build((err, message) => {
+      if (err) return reject(err);
+      resolve(message);
+    });
   });
-  const htmlPart = createMimePart({
-    contentType: 'text/html; charset="UTF-8"',
-    content: bodyHtml,
-    encoding: '8bit',
-  });
-  const alternativeBoundary = `alt_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const alternativeBody = [
-    `--${alternativeBoundary}`,
-    textPart,
-    `--${alternativeBoundary}`,
-    htmlPart,
-    `--${alternativeBoundary}--`,
-  ].join('\r\n');
-  const alternativePart = createMimePart({
-    contentType: `multipart/alternative; boundary="${alternativeBoundary}"`,
-    content: alternativeBody,
-    encoding: '7bit',
-  });
-
-  if (!attachments.length) {
-    return [
-      ...headers,
-      `Content-Type: multipart/alternative; boundary="${alternativeBoundary}"`,
-      '',
-      alternativeBody,
-    ].join('\r\n');
-  }
-
-  const mixedBoundary = `mixed_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const attachmentParts = attachments
-    .filter((attachment) => !attachment.cid)
-    .map((attachment) => {
-      const content = getAttachmentContent(attachment);
-      if (!content) return '';
-
-      const filename = encodeHeader(attachment.filename || 'attachment');
-
-      return [
-        `--${mixedBoundary}`,
-        createMimePart({
-          contentType: `${getAttachmentContentType(attachment)}; name="${filename}"`,
-          content: chunkBase64(content.toString('base64')),
-          encoding: 'base64',
-          extraHeaders: [`Content-Disposition: attachment; filename="${filename}"`],
-        }),
-      ].join('\r\n');
-    })
-    .filter(Boolean);
-
-  return [
-    ...headers,
-    `Content-Type: multipart/mixed; boundary="${mixedBoundary}"`,
-    '',
-    `--${mixedBoundary}`,
-    alternativePart,
-    ...attachmentParts,
-    `--${mixedBoundary}--`,
-  ].join('\r\n');
-};
 
 const getGmailAccessToken = async () => {
   const response = await fetch('https://oauth2.googleapis.com/token', {
@@ -322,7 +229,7 @@ const getGmailAccessToken = async () => {
 
 const sendMailWithGmailApi = async ({ from, to, subject, text, html, attachments }) => {
   const accessToken = await getGmailAccessToken();
-  const mimeMessage = buildGmailMimeMessage({
+  const mimeBuffer = await buildMimeBuffer({
     from,
     to,
     subject,
@@ -337,7 +244,7 @@ const sendMailWithGmailApi = async ({ from, to, subject, text, html, attachments
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      raw: encodeBase64Url(mimeMessage),
+      raw: encodeBase64Url(mimeBuffer),
     }),
   });
   const result = await response.json().catch(() => ({}));
@@ -573,9 +480,15 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
       error.code === 'EAUTH' ||
       /BadCredentials|535|Username and Password not accepted/i.test(failureMessage);
 
+    const isBadRequest =
+      failureMessage === 'Bad Request' ||
+      /^Bad Request$/i.test(String(failureMessage).trim());
+
     const userFriendlyMessage = isAuthError
       ? 'Email service authentication failed (Google 535 Bad Credentials). Please update the Gmail App Password in server/.env or enable EMAIL_LOCAL_FALLBACK=true.'
-      : (failureMessage || 'Unable to send email. Please try again later.');
+      : isBadRequest
+        ? 'Email service rejected the request (Bad Request). Check that your email sender address and API credentials are valid in server settings, or set EMAIL_LOCAL_FALLBACK=true.'
+        : (failureMessage || 'Unable to send email. Please try again later.');
 
     return {
       sent: false,

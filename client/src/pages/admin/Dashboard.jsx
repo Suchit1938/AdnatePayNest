@@ -3,7 +3,6 @@
   BadgeCheck,
   Clock3,
   CreditCard,
-  LogOut,
   ShieldCheck,
   Users,
   ChevronRight,
@@ -165,7 +164,7 @@ const DonutChart = ({ rows }) => {
 
 function AdminDashboard() {
   const navigate = useNavigate();
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
   const [dashboardUsers, setDashboardUsers] = useState({
     customers: [],
@@ -299,11 +298,6 @@ function AdminDashboard() {
   ]);
   const recentLogPagination = usePaginatedRows(recentLogs);
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
-  };
-
   return (
     <DashboardLayout>
       <PageContent>
@@ -311,25 +305,7 @@ function AdminDashboard() {
           eyebrow="Admin Control Panel"
           title="Admin Dashboard"
           subtitle="Full system visibility across users, tiers, transactions, and approvals."
-        >
-          <div
-            onClick={() => navigate("/admin/profile")}
-            className="flex items-center gap-3 bg-white border border-bank-card-border p-2 pr-4 rounded-full shadow-sm hover:border-bank-accent/45 transition cursor-pointer"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bank-sidebar text-xs font-bold text-white shadow-sm">
-              {user?.name ? user.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "AD"}
-            </div>
-            <div className="hidden sm:block text-left">
-              <p className="text-xs font-bold text-slate-800 leading-tight">{user?.name || "System Admin"}</p>
-              <p className="text-[10px] font-semibold text-slate-400 mt-0.5 leading-none">{user?.email || "admin@adnatebank.com"}</p>
-            </div>
-            <ChevronRight size={14} className="text-slate-400" />
-          </div>
-          <button type="button" onClick={handleLogout} className="btn-danger-soft cursor-pointer" aria-label="Logout">
-            <LogOut size={16} />
-            <span className="hidden md:inline">Logout</span>
-          </button>
-        </PageHeader>
+        />
 
         {/* Settlement & Liquidity Section (Split Layout) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
